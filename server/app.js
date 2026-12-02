@@ -22,9 +22,14 @@ import { recruitmentRoutes } from './modules/recruitment/routes.js';
 import { applicationRoutes } from './modules/recruitment/applications.js';
 import { discoveryRoutes } from './modules/posts/discovery.js';
 import { postRoutes } from './modules/posts/routes.js';
+import { moderationRoutes } from './modules/moderation/routes.js';
+import { identityRoutes } from './modules/profiles/identity-claims.js';
+import { createLiquipediaPlayerLookup } from './modules/games/liquipedia-player.js';
 
-export function createApp({ mongoUri, sessionSecret, uploadDir, origin, production = false, trustProxy = false, pandaScoreToken, tournamentSearch, liquipediaApiKey, liquipediaTournaments = createLiquipediaTournaments({ apiKey: liquipediaApiKey }), smtp, resetMailer = createResetMailer(smtp) }) {
+export function createApp({ mongoUri, sessionSecret, uploadDir, origin, production = false, trustProxy = false, pandaScoreToken, tournamentSearch, liquipediaApiKey, liquipediaTournaments = createLiquipediaTournaments({ apiKey: liquipediaApiKey }), identityLookup = createLiquipediaPlayerLookup({ apiKey: liquipediaApiKey }), smtp, resetMailer = createResetMailer(smtp), moderatorIds = [] }) {
   const app = express();
+  const moderators = new Set(moderatorIds);
+  const canReview = user => moderators.has(user.id);
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy', 1);
   app.use(helmet({ strictTransportSecurity: production ? undefined : false, contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], mediaSrc: ["'self'", 'blob:'] } } }));
@@ -50,7 +55,7 @@ export function createApp({ mongoUri, sessionSecret, uploadDir, origin, producti
     cookie: { httpOnly: true, secure: production, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60 * 1000, path: '/' },
   }));
   app.use('/api', csrfProtection);
-  app.use('/api/auth', authRoutes({ secureCookies: production, origin, resetMailer }));
+  app.use('/api/auth', authRoutes({ secureCookies: production, origin, resetMailer, canReview }));
   app.get('/api/games', async (req, res) => res.json({ games: (await Game.find({ enabled: true }).select('-__v').lean()).map(game => ({ ...game, ...rankCatalog(game), fields: gameFields, schemaVersion: 2, description: 'Add your platform, play region, communication languages, and availability.' })) }));
   async function tournamentFeed(gameId) {
     if (!mongoose.isObjectIdOrHexString(gameId)) throw new HttpError(404, 'Game not found.');
@@ -83,6 +88,8 @@ export function createApp({ mongoUri, sessionSecret, uploadDir, origin, producti
   app.use('/api/applications', applicationRoutes());
   app.use('/api/discovery', discoveryRoutes());
   app.use('/api/posts', postRoutes(uploadDir));
+  app.use('/api/reports', moderationRoutes(canReview));
+  app.use('/api/identity-claims', identityRoutes(identityLookup));
   app.use('/api', recruitmentRoutes(imageStorage));
   app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found.' }));
   const dist = resolve('dist');

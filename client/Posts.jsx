@@ -6,6 +6,7 @@ import { PostComposer, Gallery } from './PostMedia.jsx';
 import { api } from './api.js';
 import { Field, Loading, Notice, Submit } from './components.jsx';
 import IdentityMark from './IdentityMark.jsx';
+import { ReportAction } from './Moderation.jsx';
 import { displayDate, quantity } from './presentation.js';
 import { useToast } from './Toasts.jsx';
 import useResource from './useResource.js';
@@ -144,7 +145,7 @@ export function PostCard({ post, author, signedIn, canPublish, onUpdate, onRemov
     } catch (error) { setError(error); }
     finally { setBusy(false); }
   }
-  return <article className="card post-card" aria-label={t('Post by {name}', { name: isolate(author.name) })}>
+  return <article id={`post-${post.id}`} className="card post-card" aria-label={t('Post by {name}', { name: isolate(author.name) })}>
     <div className="post-card-header">
       <Author author={author}><p className="muted small post-byline"><span>{t(identityLabels[author.kind])}</span><time dateTime={post.createdAt} dir="auto">{displayDate(post.createdAt)}</time>{post.editedAt && <span>{t("Edited")}</span>}</p></Author>
       {children}
@@ -176,6 +177,7 @@ export function PostCard({ post, author, signedIn, canPublish, onUpdate, onRemov
         <Bookmark size={16} aria-hidden="true" fill={post.saved ? 'currentColor' : 'none'} />{t(post.saved ? 'Saved' : 'Save')}
       </button>}
     </div>
+    {signedIn && <ReportAction kind="post" subject={post.id} />}
     {expanded && <CommentThread id={threadId} postId={post.id} signedIn={signedIn} returnTo={returnTo} onCount={updateCommentCount} />}
   </article>;
 }

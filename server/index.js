@@ -7,13 +7,15 @@ import { Game } from './modules/games/model.js';
 import { PlayerProfile, PlayerGame } from './modules/profiles/model.js';
 import { recruitmentModels } from './modules/recruitment/models.js';
 import { postModels } from './modules/posts/models.js';
+import { ModerationReport } from './modules/moderation/model.js';
+import { IdentityClaim } from './modules/profiles/identity-claims.js';
 
 try {
   const config = readConfig();
   await connectDatabase(config.mongoUri);
-  await Promise.all([User, Game, PlayerProfile, PlayerGame, ...recruitmentModels, ...postModels].map(model => model.init()));
+  await Promise.all([User, Game, PlayerProfile, PlayerGame, ModerationReport, IdentityClaim, ...recruitmentModels, ...postModels].map(model => model.init()));
   const app = createApp(config);
-  const server = app.listen(config.port, '127.0.0.1', () => console.log(`RosterLink API: http://127.0.0.1:${config.port}`));
+  const server = app.listen(config.port, config.host, () => console.log(`RosterLink HTTP listening on port ${config.port}`));
   const stop = () => server.close(async () => { await app.locals.sessionStore.close(); await mongoose.disconnect(); process.exit(0); });
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

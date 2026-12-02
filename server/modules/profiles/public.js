@@ -5,6 +5,8 @@ import { sharedDetails } from '../../../shared/game-form.js';
 import { publicFieldOptions, resolvePrivacy } from '../../../shared/profile-privacy.js';
 import { HttpError } from '../../lib/errors.js';
 import { profileAffiliations } from './affiliations.js';
+import { achievementKey } from '../moderation/claims.js';
+import { IdentityClaim, publicIdentity } from './identity-claims.js';
 
 // SF-13: read-only public view of a player profile, reachable without logging in.
 // The DTO is an allow-list: no owner, email, storage keys, or legacy (pre-v2) details.
@@ -28,7 +30,9 @@ function publicProfileDto(profile, sections) {
     sections: sections.map(section => {
       const details = sharedDetails(Object.fromEntries(section.details));
       for (const key of hidden) delete details[key];
-      return { gameId: String(section.game), details, ...(shown.tournamentExperience && { experience: section.experience || [] }) };
+      return { gameId: String(section.game), details, ...(shown.tournamentExperience && {
+        experience: (section.experience || []).map(entry => ({ ...entry.toObject(), reportKey: achievementKey(entry) })),
+      }) };
     }),
   };
 }
@@ -43,8 +47,13 @@ export function publicProfileRoutes(storage) {
     next();
   });
   router.get('/:profileId', async (req, res) => {
-    const sections = await PlayerGame.find({ profile: req.profile._id });
+    const [sections, claim] = await Promise.all([
+      PlayerGame.find({ profile: req.profile._id }),
+      IdentityClaim.findOne({ owner: req.profile.owner, status: 'approved', $or: [{ showPlayer: true }, { showAchievements: true }] }),
+    ]);
     const dto = publicProfileDto(req.profile, sections);
+    const publicRecord = publicIdentity(claim);
+    if (publicRecord) dto.profile.liquipediaIdentity = publicRecord;
     if (req.profile.sharedAffiliations?.length) {
       const affiliations = (await profileAffiliations(req.profile)).filter(item => item.published)
         .map(({ published, key, ...item }) => item);

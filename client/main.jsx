@@ -8,6 +8,7 @@ import './styles.css';
 import './night-circuit.css';
 import './experience.css';
 import './post-media.css';
+import './moderation.css';
 
 installNavigation();
 installDocumentLanguage();

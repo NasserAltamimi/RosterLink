@@ -1,0 +1,26 @@
+.report-action {
+  max-inline-size: 100%;
+}
+
+.report-dialog {
+  inline-size: min(32rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow: auto;
+}
+
+.report-dialog::backdrop {
+  background: #0e0c16bf;
+}
+
+.report-action .notice,
+.report-action textarea {
+  overflow-wrap: anywhere;
+}
+
+.moderation-queue {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}

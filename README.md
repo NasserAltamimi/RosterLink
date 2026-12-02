@@ -131,6 +131,22 @@ Set `PANDASCORE_API_TOKEN` in root `.env`. This read-only server-side `/videogam
 
 ## Team and evidence
 
+### Community reports
+
+Signed-in members can report a public player profile, an organization, a public achievement claim, or a post. Enter a reason and submit it for review. A member can have one pending report per item.
+
+To enable the private moderation queue, set `ROSTERLINK_MODERATOR_IDS` in the server's ignored `.env` to a comma-separated list of trusted, existing MongoDB user IDs, then restart the API. Reviewers can open **Account → Moderation reports**, read a report, and save a resolved or dismissed outcome with a note. The queue retains that outcome and the timestamp. Recording a decision does not change or remove the reported content.
+
+### Liquipedia identity claims
+
+A player can preview a Liquipedia player page from the profile overview and submit the source URL and evidence to an organization. An organization manager other than the claimant opens **Identity verification queue** from that organization's management page. The manager can request more information, approve, or reject with a note. After approval, the player decides whether to show the provider name and eligible placements publicly. Withdrawing the claim removes the public link. An approval records the organization's decision and does not attest that Liquipedia verified the RosterLink account.
+
+The server uses the existing Liquipedia API key and shared request budget. Placement results are limited to directly matched individual records, can be unavailable for an otherwise valid player, and are attributed and dated. An unavailable or stale player lookup cannot be submitted as a new claim.
+
+### Deployment package
+
+The root Dockerfile packages the static build and the Express server. Build an image with `docker build -t rosterlink .`. Run it behind one HTTPS reverse proxy using a persistent upload volume, a reachable MongoDB instance, and a production environment file kept out of Git. Configure `MONGODB_URI`, a unique `SESSION_SECRET`, the exact HTTPS `APP_ORIGIN`, and `TRUST_PROXY=1`. The image binds port 3001 and checks `/api/health`. Bind the container port to loopback when the reverse proxy runs on the same host. Verify registration, reporting and claim review on the intended test environment before publishing a release URL.
+
 - [Collaboration guide](CONTRIBUTING.md): branch/PR and Trello workflow. Pushes, PRs, merges, and deployment require the owner's explicit instruction in this session.
 - [Architecture and API](docs/architecture.md).
 - [MongoDB guide and schema history](docs/data-model.md).

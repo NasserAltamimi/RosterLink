@@ -71,7 +71,7 @@ export default function SiteHeader({ user, current, routeKey, logout, loggingOut
         </button>
         {user && <><NotificationLink key={user.id} current={current === 'notifications'} routeKey={routeKey} userId={user.id} /><div className="account-control" ref={account} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false); }}>
         <button className="button secondary account-trigger" ref={accountButton} aria-label={t("Account")} aria-expanded={accountOpen} aria-controls="account-actions" onClick={() => setAccountOpen(!accountOpen)}><UserRound size={18} aria-hidden="true" /><span>{t("Account")}</span><ChevronDown size={14} aria-hidden="true" /></button>
-        {accountOpen && <div className="account-popover" id="account-actions"><p className="account-address"><bdi>{user.email}</bdi></p><a href="/workspace">{t("My Workspace")}</a><a href="/profile/edit">{t("Edit player profile")}</a><button onClick={logout} disabled={loggingOut}><LogOut size={16} aria-hidden="true" />{loggingOut ? t("Logging out…") : t("Log out")}</button></div>}
+        {accountOpen && <div className="account-popover" id="account-actions"><p className="account-address"><bdi>{user.email}</bdi></p><a href="/workspace">{t("My Workspace")}</a><a href="/profile/edit">{t("Edit player profile")}</a><a href="/my-reports">{t("My reports")}</a>{user.canModerate && <a href="/moderation">{t("Moderation reports")}</a>}<button onClick={logout} disabled={loggingOut}><LogOut size={16} aria-hidden="true" />{loggingOut ? t("Logging out…") : t("Log out")}</button></div>}
       </div></>}
       </div>
     </div>
