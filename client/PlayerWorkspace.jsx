@@ -17,6 +17,7 @@ import CopyLink from './CopyLink.jsx';
 import { Connections } from './Connections.jsx';
 import Posts from './Posts.jsx';
 import ProfileHero from './ProfileHero.jsx';
+import { PlayerIdentity } from './IdentityClaims.jsx';
 
 function Overview({ profile, sections, games, navigate }) {
   return <>
@@ -27,6 +28,7 @@ function Overview({ profile, sections, games, navigate }) {
       <aside className="profile-summary">
         <section className="card form-card"><h2>{t("About")}</h2><p className="preserve-lines muted" dir="auto">{profile.bio || t("Tell teams about your play style and competitive goals.")}</p>{!profile.bio && <a className="text-button" href="/profile/edit">{t("Add a bio")}</a>}</section>
         <div id="my-organizations"><ProfileOrganizations profileId={profile.id} /></div>
+        <PlayerIdentity />
       </aside>
     <div className="profile-record">
     <div className="section-title" id="game-experience"><h2>{t("Game experience")}</h2><button className="text-button" onClick={() => navigate('games')}>{t("Manage games ↗")}</button></div>

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { api, endSession } from './api.js';
 import { resolveRoute, safeReturnTo } from '../shared/navigation.js';
 import { publicProfileRoute } from '../shared/public-profile-route.js';
+import Moderation, { MyReports } from './Moderation.jsx';
+import { OrganizationIdentityReview } from './IdentityClaims.jsx';
 import { navigate, useLocation } from './navigation.js';
 import Auth from './Auth.jsx';
 import Landing from './Landing.jsx';
@@ -86,6 +88,9 @@ export default function App() {
   else if (route.page === 'applications' || route.page === 'applicants') content = <ApplicationList key={path} openingId={route.id} />;
   else if (route.page === 'application') content = <ApplicationPage key={route.id} id={route.id} />;
   else if (route.page === 'notifications') content = <Notifications />;
+  else if (route.page === 'moderation') content = <Moderation key={user.id} />;
+  else if (route.page === 'my-reports') content = <MyReports key={user.id} />;
+  else if (route.page === 'identity-review') content = <OrganizationIdentityReview key={route.organizationId} organizationId={route.organizationId} />;
   else if (route.page === 'legacy-management') content = <Redirect href="/organizations" />;
   else if (['organizations', 'management', 'openings', 'public-detail'].includes(route.page)) content = <Recruitment route={route} routeKey={routeKey} user={user} />;
   else content = <section className="card empty-state"><h1>{t("Page not found.")}</h1><p className="muted">{t("This link does not lead to a RosterLink page.")}</p><a className="button primary" href={user ? '/workspace' : '/'}>{t("Back to RosterLink")}</a></section>;

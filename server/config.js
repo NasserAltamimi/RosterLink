@@ -16,5 +16,8 @@ export function readConfig() {
   const smtp = process.env.GMAIL_APP_PASSWORD ? { appPassword: process.env.GMAIL_APP_PASSWORD }
     : process.env.GMAIL_CLIENT_ID && process.env.GMAIL_CLIENT_SECRET && process.env.GMAIL_REFRESH_TOKEN
       ? { clientId: process.env.GMAIL_CLIENT_ID, clientSecret: process.env.GMAIL_CLIENT_SECRET, refreshToken: process.env.GMAIL_REFRESH_TOKEN } : null;
-  return { mongoUri, sessionSecret, origin, production, smtp, pandaScoreToken: process.env.PANDASCORE_API_TOKEN, liquipediaApiKey: process.env.LIQUIPEDIA_API_KEY, trustProxy: process.env.TRUST_PROXY === '1', uploadDir: resolve(process.env.UPLOAD_DIR || '.local-data/uploads'), port: Number(process.env.PORT || 3001) };
+  const moderatorIds = (process.env.ROSTERLINK_MODERATOR_IDS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
+  if (moderatorIds.some(id => !/^[a-f\d]{24}$/.test(id))) throw new Error('ROSTERLINK_MODERATOR_IDS must contain MongoDB user IDs.');
+  const host = process.env.HOST || '127.0.0.1';
+  return { mongoUri, sessionSecret, origin, production, smtp, moderatorIds, pandaScoreToken: process.env.PANDASCORE_API_TOKEN, liquipediaApiKey: process.env.LIQUIPEDIA_API_KEY, trustProxy: process.env.TRUST_PROXY === '1', uploadDir: resolve(process.env.UPLOAD_DIR || '.local-data/uploads'), port: Number(process.env.PORT || 3001), host };
 }

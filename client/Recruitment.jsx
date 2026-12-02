@@ -12,6 +12,7 @@ import SchedulePicker from './SchedulePicker.jsx';
 import { OpeningApplication } from './Applications.jsx';
 import IdentityMark from './IdentityMark.jsx';
 import CopyLink from './CopyLink.jsx';
+import { ReportAction } from './Moderation.jsx';
 import { Connections } from './Connections.jsx';
 import Posts from './Posts.jsx';
 import { ImageUpload } from './Images.jsx';
@@ -171,6 +172,7 @@ function PublicPage({ kind, id, user }) {
       <BrandHero title={organization.name} logo={organization.logoUrl} kicker={t("Esports organization")} subtitle={displayRegion(organization.region)}>
         {openings.length > 0 && <a className="button primary" href="#organization-openings">{quantity(openings.length, 'open role')} <ArrowRight size={16} aria-hidden="true" /></a>}
         <CopyLink path={`/organizations/${organization.id}`} />
+        {user && <ReportAction kind="organization" subject={organization.id} />}
         <a className="button secondary" href="#posts">{t("Posts")}</a>
       </BrandHero>
       <Connections kind="organization" id={organization.id} name={organization.name} user={user} />
@@ -303,6 +305,7 @@ function Management({ route }) {
     return <><Breadcrumbs items={crumbs} />
       <BrandHero title={organization.name} logo={organization.logoUrl} kicker={t("Organization management")} subtitle={`${t(organization.canManage ? 'Organization manager' : 'Team manager · assigned teams only')} · ${isolate(displayRegion(organization.region))}`}>
         {organization.canManage && <a className="button primary" href={`${base}/teams/new`}><Plus size={16} aria-hidden="true" />{t("Add team")}</a>}
+        {organization.canManage && <a className="button secondary" href={`${base}/identity-claims`}>{t('Identity verification queue')}</a>}
         {organization.canManage && <a className="button secondary" href="#posts">{t("Posts")}</a>}
       </BrandHero>
       <section className="card form-card organization-context"><div><h2>{t("About the organization")}</h2><p dir="auto" className="preserve-lines muted">{organization.description}</p></div><div className="heading-actions"><a className="text-button" href={`/organizations/${organization.id}`}>{t("Public organization page")}<ArrowUpRight size={16} aria-hidden="true" /></a>{organization.canManage && <a className="text-button" href={`${base}/edit`}>{t("Edit organization")}</a>}</div></section>

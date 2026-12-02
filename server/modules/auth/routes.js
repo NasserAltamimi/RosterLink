@@ -12,7 +12,6 @@ export const credentials = z.object({
   password: z.string().min(12, 'Use at least 12 characters.').max(128, 'Use at most 128 characters.'),
 }).strict();
 const loginCredentials = credentials.extend({ password: z.string().min(1, 'Enter your password.').max(128) });
-const safeUser = user => ({ id: user.id, email: user.email });
 const saveSession = req => new Promise((resolve, reject) => req.session.save(error => error ? reject(error) : resolve()));
 const regenerate = req => new Promise((resolve, reject) => req.session.regenerate(error => error ? reject(error) : resolve()));
 function csrfToken(req) { return req.session.csrfToken ??= randomBytes(32).toString('hex'); }
@@ -41,8 +40,9 @@ export async function requireUser(req, res, next) {
   next();
 }
 
-export function authRoutes({ secureCookies = false, origin, resetMailer } = {}) {
+export function authRoutes({ secureCookies = false, origin, resetMailer, canReview = () => false } = {}) {
   const router = Router();
+  const safeUser = user => ({ id: user.id, email: user.email, ...(canReview(user) && { canModerate: true }) });
   const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
     message: { message: 'Too many attempts. Please try again in 15 minutes.' } });
   router.get('/session', async (req, res) => {
