@@ -65,9 +65,7 @@ export function publicProfileRoutes(storage) {
     const field = { profile: 'profileImage', header: 'headerImage' }[req.params.kind];
     const key = field && resolvePrivacy(req.profile).publicFields[field] && req.profile[field];
     if (!key) throw new HttpError(404, 'Image not found.');
-    let path;
-    try { path = await storage.path(key); } catch { throw new HttpError(404, 'Image not found.'); }
-    res.type('webp').sendFile(path, { dotfiles: 'allow' });
+    await storage.send(req,res,key);
   });
   return router;
 }

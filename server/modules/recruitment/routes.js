@@ -94,9 +94,7 @@ export function recruitmentRoutes(storage) {
   router.get('/organizations/:id/logo', async (req, res) => {
     const org = await get(Organization, req.params.id);
     if (!org.logoImage) throw new HttpError(404, 'Logo not found.');
-    let path;
-    try { path = await storage.path(org.logoImage); } catch { throw new HttpError(404, 'Logo not found.'); }
-    res.type('webp').sendFile(path, { dotfiles: 'allow' });
+    await storage.send(req,res,org.logoImage);
   });
   router.get('/teams/:id', async (req, res) => {
     const team = await get(Team, req.params.id), org = await get(Organization, String(team.organization)), game = await Game.findById(team.game);

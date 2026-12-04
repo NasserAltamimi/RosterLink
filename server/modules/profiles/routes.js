@@ -155,9 +155,7 @@ export function profileRoutes(storage, liquipediaTournaments) {
   router.get('/:profileId/images/:kind', async (req, res) => {
     const key = req.profile[req.imageField];
     if (!key) throw new HttpError(404, 'Image not found.');
-    let path;
-    try { path = await storage.path(key); } catch { throw new HttpError(404, 'Image not found. Please upload it again.'); }
-    res.type('webp').sendFile(path, { dotfiles: 'allow' });
+    await storage.send(req,res,key);
   });
   router.post('/:profileId/images/:kind', receiveImage, async (req, res) => {
     const key = await storage.save(req.file, req.params.kind);

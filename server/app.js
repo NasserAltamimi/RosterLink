@@ -32,7 +32,7 @@ export function createApp({ mongoUri, sessionSecret, uploadDir, origin, producti
   const canReview = user => moderators.has(user.id);
   app.disable('x-powered-by');
   if (trustProxy) app.set('trust proxy', 1);
-  app.use(helmet({ strictTransportSecurity: production ? undefined : false, contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], mediaSrc: ["'self'", 'blob:'] } } }));
+  app.use(helmet({ strictTransportSecurity: production ? undefined : false, contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'blob:', 'https:'], connectSrc: ["'self'", ...(process.env.VERCEL ? ['https://*.blob.vercel-storage.com','https://vercel.com'] : [])], mediaSrc: ["'self'", 'blob:'] } } }));
   app.use(express.json({ limit: '32kb' }));
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');

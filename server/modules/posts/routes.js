@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { hostedMedia, sendBlob, uploadTicket } from '../../storage/blob.js';
 import { postMediaStorage } from '../../storage/post-media.js';
 import { managedTeams } from '../recruitment/routes.js';
 import { Types, isObjectIdOrHexString } from 'mongoose';
@@ -127,9 +128,10 @@ export function postRoutes(directory) {
     const entries = (kind,docs) => docs.map(doc => ({ kind, id:doc.id, name:doc.displayName || doc.name }));
     res.json({ identities: [...entries('player', profile ? [profile] : []), ...entries('organization',orgs), ...entries('team',teams)] });
   });
-  router.get('/:postId/media/:key', (req,res) => {
+  router.get('/:postId/media/:key', async (req,res) => {
     const key = req.params.key;
     if (!req.post.attachments.some(item => item.key === key || item.poster === key)) throw new HttpError(404,'Attachment not found.');
+    if (hostedMedia()) return sendBlob(req,res,'posts/' + key);
     res.sendFile(key, {root:storage.root, dotfiles:'allow'});
   });
   router.get('/by/:kind/:entityId', async (req, res) => {
@@ -143,12 +145,14 @@ export function postRoutes(directory) {
     const { kind, entityId } = req.params;
     const scope = await authorScope(kind, entityId, req.user);
     requirePublisher(scope);
+    if (await uploadTicket(req,res,true)) return;
     const post = await storage.receive(req,res,[],(body,attachments) =>
       Post.create({ ...validate(body,attachments), attachments, authorKind: kind, authorId: scope.subject._id }));
     res.status(201).json({ post: { ...postDto(post), reactionCount: 0, commentCount: 0, reacted: false, saved: false } });
   });
   router.patch('/:postId', requireUser, async (req, res) => {
     requirePublisher(await authorScope(req.post.authorKind, req.post.authorId, req.user));
+    if (await uploadTicket(req,res,true)) return;
     const post = await storage.receive(req,res,req.post.attachments, async (body,attachments) => {
       const values = validate(body,attachments ?? req.post.attachments);
       const updated = await Post.findOneAndUpdate({ _id:req.post._id, deletedAt:null, __v:req.post.__v },

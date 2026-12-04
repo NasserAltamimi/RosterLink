@@ -1,0 +1,19 @@
+{
+  "framework": "vite",
+  "functions": {
+    "api/rosterlink.js": {
+      "maxDuration": 120,
+      "includeFiles": "node_modules/@{ffmpeg,ffprobe}-installer/linux-x64/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/rosterlink"
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
