@@ -31,7 +31,7 @@ function GameForm({ game, profile, section, onSaved, onRemoved }) {
     if (field.key !== 'rank' || !game.rankOptions?.length) return field;
     const options = [...game.rankOptions];
     if (savedRank && !options.includes(savedRank)) options.push(savedRank);
-    return { ...field, type: 'select', options, help: <a href={game.rankSource}>{t("Publisher rank guide")}</a> };
+    return { ...field, type: 'select', options, help: <a href={game.rankSource}>{game.rankSource.startsWith('https://liquipedia.net/') ? t("Liquipedia rank guide") : t("Publisher rank guide")}</a> };
   });
   function change(key, value) {
     setValues(previous => ({ ...previous, [key]: value }));
@@ -81,7 +81,8 @@ export default function Games({ requestedGame, profile, games, sections, onSaved
   const section = sections.find(section => section.gameId === selected);
   const savedGames = new Set(sections.map(item => item.gameId));
   const visibleGames = games.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => Number(savedGames.has(b._id)) - Number(savedGames.has(a._id)) || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(Boolean(b.rankOptions?.length)) - Number(Boolean(a.rankOptions?.length))
+      || Number(savedGames.has(b._id)) - Number(savedGames.has(a._id)) || a.name.localeCompare(b.name));
   return <div className="game-editor-layout">
     <section className="card game-picker"><div><h2>{t("Your game profiles")}</h2><p className="muted small">{t("Select a game to manage your rank and experience.")}</p></div>
       {games.length > 0 && <Field label={t("Find a game")} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Search games")} />}

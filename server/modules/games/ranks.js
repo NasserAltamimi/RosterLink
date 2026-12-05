@@ -7,6 +7,7 @@ const riotDivisions = divisions(ironToDiamond, ['IV', 'III', 'II', 'I']);
 const lolRanks = [...riotDivisions, ...riotApex];
 
 const ranks = new Map([
+  ['dota2', [[...divisions(['Herald', 'Guardian', 'Crusader', 'Archon', 'Legend', 'Ancient', 'Divine'], ['I', 'II', 'III', 'IV', 'V']), 'Immortal'], 'https://liquipedia.net/dota2/Matchmaking/Seasonal_Rankings']],
   ['rocketleague', [rocketLeague.fields.find(field => field.key === 'rank').options, rocketLeague.sources[0].url]],
   ['leagueoflegends', [lolRanks, 'https://support.riotgames.com/en-us/league-of-legends/gameplay/ranked-tiers-divisions-and-queues']],
   ['wildrift', [[...lolRanks, 'Sovereign'], 'https://support.riotgames.com/en-us/wild-rift/gameplay/ranked-marks']],
