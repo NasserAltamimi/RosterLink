@@ -26,7 +26,7 @@ import { moderationRoutes } from './modules/moderation/routes.js';
 import { identityRoutes } from './modules/profiles/identity-claims.js';
 import { createLiquipediaPlayerLookup } from './modules/games/liquipedia-player.js';
 
-export function createApp({ mongoUri, sessionSecret, uploadDir, origin, production = false, trustProxy = false, pandaScoreToken, tournamentSearch, liquipediaApiKey, liquipediaTournaments = createLiquipediaTournaments({ apiKey: liquipediaApiKey }), identityLookup = createLiquipediaPlayerLookup({ apiKey: liquipediaApiKey }), smtp, resetMailer = createResetMailer(smtp), moderatorIds = [] }) {
+export function createApp({ mongoUri, sessionSecret, uploadDir, origin, production = false, trustProxy = false, pandaScoreToken, tournamentSearch, liquipediaApiKey, liquipediaTournaments = createLiquipediaTournaments({ apiKey: liquipediaApiKey }), identityLookup = createLiquipediaPlayerLookup({ apiKey: liquipediaApiKey }), smtp, resetMailer = createResetMailer(smtp), otpMailer = resetMailer, moderatorIds = [] }) {
   const app = express();
   const moderators = new Set(moderatorIds);
   const canReview = user => moderators.has(user.id);
@@ -55,7 +55,7 @@ export function createApp({ mongoUri, sessionSecret, uploadDir, origin, producti
     cookie: { httpOnly: true, secure: production, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60 * 1000, path: '/' },
   }));
   app.use('/api', csrfProtection);
-  app.use('/api/auth', authRoutes({ secureCookies: production, origin, resetMailer, canReview }));
+  app.use('/api/auth', authRoutes({ secureCookies: production, origin, resetMailer, otpMailer, sessionSecret, canReview }));
   app.get('/api/games', async (req, res) => res.json({ games: (await Game.find({ enabled: true }).select('-__v').lean()).map(game => ({ ...game, ...rankCatalog(game), fields: gameFields, schemaVersion: 2, description: 'Add your platform, play region, communication languages, and availability.' })) }));
   async function tournamentFeed(gameId) {
     if (!mongoose.isObjectIdOrHexString(gameId)) throw new HttpError(404, 'Game not found.');

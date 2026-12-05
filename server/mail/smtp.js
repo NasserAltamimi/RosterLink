@@ -15,8 +15,17 @@ export function createResetMailer(config, createTransport = nodemailer.createTra
     greetingTimeout: 10000, socketTimeout: 15000,
     disableFileAccess: true, disableUrlAccess: true,
   });
-  return async ({ email, link, language }) => {
+  return async ({ email, link, code, language }) => {
     const arabic = language === 'ar';
+    if (code) {
+      await transport.sendMail({
+        from: `RosterLink <${sender}>`, to: email,
+        subject: arabic ? 'رمز التحقق من RosterLink' : 'Your RosterLink verification code',
+        text: arabic ? `رمز التحقق هو ${code}. تنتهي صلاحيته بعد 10 دقائق.`
+          : `Your verification code is ${code}. It expires in 10 minutes.`,
+      });
+      return;
+    }
     await transport.sendMail({
       from: `RosterLink <${sender}>`, to: email,
       subject: arabic ? 'إعادة تعيين كلمة مرور RosterLink' : 'Reset your RosterLink password',

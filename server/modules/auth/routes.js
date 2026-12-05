@@ -6,6 +6,7 @@ import { User } from './model.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { HttpError, parse } from '../../lib/errors.js';
 import { passwordResetRoutes } from './reset.js';
+import { sendChallenge, consumeChallenge } from './otp.js';
 
 export const credentials = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(254),
@@ -40,7 +41,7 @@ export async function requireUser(req, res, next) {
   next();
 }
 
-export function authRoutes({ secureCookies = false, origin, resetMailer, canReview = () => false } = {}) {
+export function authRoutes({ secureCookies = false, origin, resetMailer, otpMailer, sessionSecret, canReview = () => false } = {}) {
   const router = Router();
   const safeUser = user => ({ id: user.id, email: user.email, ...(canReview(user) && { canModerate: true }) });
   const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false,
@@ -62,8 +63,8 @@ export function authRoutes({ secureCookies = false, origin, resetMailer, canRevi
   router.post('/register', limiter, async (req, res) => {
     const { email, password } = parse(credentials, req.body);
     if (await User.exists({ email })) throw new HttpError(409, 'An account with this email already exists.');
-    const user = await User.create({ email, passwordHash: await hashPassword(password) });
-    await authenticate(req, user, res, 201);
+    await sendChallenge(req, { email, purpose: 'register', passwordHash: await hashPassword(password) }, otpMailer, sessionSecret);
+    res.status(202).json({ verificationRequired: true });
   });
   // A dummy hash keeps nonexistent-account failures on the same expensive verification path.
   const dummyHash = hashPassword(randomBytes(24).toString('hex'));
@@ -72,6 +73,20 @@ export function authRoutes({ secureCookies = false, origin, resetMailer, canRevi
     const user = await User.findOne({ email }).select('+passwordHash');
     const valid = await verifyPassword(password, user?.passwordHash || await dummyHash);
     if (!valid || !user || user.status !== 'active') throw new HttpError(401, 'Email or password is incorrect.');
+    await sendChallenge(req, { email, purpose: 'login', userId: user._id, version: user.sessionVersion }, otpMailer, sessionSecret);
+    res.status(202).json({ verificationRequired: true });
+  });
+  router.post('/verify-code', async (req, res) => {
+    const input = parse(credentials.pick({ email: true }).extend({
+      purpose: z.enum(['login', 'register']), code: z.string().regex(/^\d{6}$/),
+    }), req.body);
+    const pending = await consumeChallenge(req, input, sessionSecret);
+    if (pending.purpose === 'register') {
+      const user = await User.create({ email: pending.email, passwordHash: pending.passwordHash });
+      return authenticate(req, user, res, 201);
+    }
+    const user = await User.findOne({ _id: pending.userId, status: 'active', sessionVersion: pending.version });
+    if (!user) throw new HttpError(401, 'Please log in again.');
     await authenticate(req, user, res);
   });
   router.post('/logout', async (req, res) => {

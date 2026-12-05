@@ -1,3 +1,4 @@
+import { otpMailer, verified } from './otp-helper.js';
 import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -29,7 +30,7 @@ before(async () => {
   await PlayerProfile.create({ owner: owner._id, displayName: 'Test Player', region: 'Saudi Arabia', languages: ['English'] });
   org = await Organization.create({ name: 'Review Club', description: 'Identity integration test organization.', region: 'Saudi Arabia', managers: [reviewer._id] });
   await IdentityClaim.init();
-  app = createApp({ mongoUri, sessionSecret: 'identity-test-'.repeat(4), uploadDir: directory, origin: 'http://localhost',
+  app = createApp({ otpMailer, mongoUri, sessionSecret: 'identity-test-'.repeat(4), uploadDir: directory, origin: 'http://localhost',
     identityLookup: async () => providerUnavailable ? { status: 'unavailable' } : { status: 'ok', record } });
 });
 after(async () => {
@@ -39,7 +40,7 @@ after(async () => {
 beforeEach(async () => { await IdentityClaim.deleteMany({}); providerUnavailable = false; });
 async function login(account) {
   const agent = request.agent(app); const s = await agent.get('/api/auth/session');
-  const r = await agent.post('/api/auth/login').set('X-CSRF-Token',s.body.csrfToken).send({ email: account.email, password }).expect(200);
+  const r = await verified(agent, s.body.csrfToken, 'login', { email: account.email, password });
   return { agent, token: r.body.csrfToken };
 }
 const body = () => ({ url: record.url, evidence: 'Public competitive identity evidence.', organization: org.id });
