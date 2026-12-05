@@ -77,7 +77,7 @@ export function createApp({ mongoUri, sessionSecret, uploadDir, origin, producti
     const words = q.toLowerCase().split(/\s+/);
     const matches = result.tournaments.filter(event => {
       const terms = `${event.name} ${event.id.replaceAll('_', ' ')} ${event.startDate || ''}`.toLowerCase();
-      return event.url && event.id.length <= 500 && words.every(word => terms.includes(word));
+      return event.url && event.id.length <= 500 && words.every(word => terms.includes(word) || (word === 'ewc' && terms.includes('esports world cup')));
     });
     res.json({ status: result.status, stale: Boolean(result.stale), tournaments: matches.slice(0, 20), hasMore: matches.length > 20 });
   });

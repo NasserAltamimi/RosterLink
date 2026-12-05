@@ -50,6 +50,7 @@ export function displayGameDetail(key, value) {
 }
 
 export function displaySchedule({ schedule, scheduleSlots }) {
+  if (schedule === 'Flexible') return t('Flexible');
   if (getLanguage() === 'en' || !scheduleSlots?.length) return schedule;
   return sortSchedule(scheduleSlots).map(({ day, start, end }) => {
     const label = scheduleDays.find(([key]) => key === day)[1];

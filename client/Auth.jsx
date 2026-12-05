@@ -42,7 +42,7 @@ export default function Auth({ onAuthenticated, children, mode: initialMode, emb
     </div>;
   if (embedded) return accountForm;
   return <div className="auth-layout">
-    <section className="auth-story"><div className="auth-copy"><p className="eyebrow">RosterLink</p><p className="auth-display">{getLanguage() === 'ar' ? <>انضم إلى <br />الفريق<span>.</span></> : <>Get on <br />the roster<span>.</span></>}</p><a href="/openings">{t("Explore openings") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a></div></section>
+    <section className="auth-story"><div className="auth-copy"><p className="eyebrow">RosterLink</p><p className="auth-display">{getLanguage() === 'ar' ? <>انضم إلى <br />الفريق<span>.</span></> : <>Get on <br />the roster<span>.</span></>}</p></div></section>
     <section className="auth-panel">{accountForm}</section>
   </div>;
 }

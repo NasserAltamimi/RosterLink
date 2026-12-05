@@ -77,10 +77,10 @@ export default function App() {
   let content;
   if (session.loading) content = <Loading />;
   else if (session.error) content = <><h1>{t("Let’s reconnect.")}</h1><Notice error={session.error} /><button className="button primary" onClick={bootstrap}>{t("Try again")}</button></>;
-  else if (route.private && !user) content = <section className="card sign-in-state"><p className="eyebrow">{t("ONE ACCOUNT. EVERY OPPORTUNITY.")}</p><h1>{t("Log in to continue.")}</h1><p className="muted">{t("Use your RosterLink account for your player profile and organization or team management.")}</p><div className="heading-actions"><a className="button primary" href={`/login?next=${encodeURIComponent(routeKey)}`}>{t("Log in")}</a><a className="button secondary" href={`/register?next=${encodeURIComponent(routeKey)}`}>{t("Create account")}</a></div></section>;
+  else if (!user && (route.private || ['feed', 'openings', 'tournaments'].includes(route.page))) content = <section className="card sign-in-state"><p className="eyebrow">{t("ONE ACCOUNT. EVERY OPPORTUNITY.")}</p><h1>{t("Log in to continue.")}</h1><p className="muted">{t("Use your RosterLink account for your player profile and organization or team management.")}</p><div className="heading-actions"><a className="button primary" href={`/login?next=${encodeURIComponent(routeKey)}`}>{t("Log in")}</a><a className="button secondary" href={`/register?next=${encodeURIComponent(routeKey)}`}>{t("Create account")}</a></div></section>;
   else if (route.page === 'auth') content = user ? <Redirect href={safeReturnTo(new URLSearchParams(location.search).get('next'))} /> : <Auth key={route.mode} mode={route.mode} onAuthenticated={authenticated} />;
   else if (route.page === 'recovery') content = <RecoveryPage key={`${routeKey}-${recoveryVisit}`} />;
-  else if (route.page === 'workspace') content = user ? <Workspace key={user.id} /> : <Landing onAuthenticated={authenticated} />;
+  else if (route.page === 'workspace') content = user ? <Workspace key={user.id} /> : <Landing />;
   else if (route.page === 'profile') content = <PlayerWorkspace key={user.id} tab={route.tab} />;
   else if (route.page === 'public-profile') content = <PublicProfile profileId={publicProfileRoute(path)?.profileId} user={user} />;
   else if (route.page === 'feed') content = <Feed key={user?.id || 'guest'} user={user} />;

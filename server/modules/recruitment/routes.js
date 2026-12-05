@@ -32,10 +32,15 @@ const scheduleSlots = z.array(z.object({
   // Check overnight blocks too, including sessions crossing into a new week.
   .refine(slots => !scheduleOverlaps(slots), 'Playing times cannot overlap across days.');
 const openingValues = z.object({ role: text(100), requirements: text(2000), platform: z.enum(platforms), rank: z.string().trim().max(100).default(''),
-  region: text(100), language: text(100), scheduleSlots,
+  region: text(100), language: text(100), scheduleSlots: scheduleSlots.optional(), flexibleSchedule: z.literal(true).optional(),
   timezone: text(100).refine(value => { try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; } }, 'Use a valid timezone, e.g. Asia/Riyadh.'),
   deadline: z.iso.datetime({ offset: true }).refine(value => new Date(value).getTime() > Date.now(), 'Choose a future deadline.'),
-}).strict().transform(values => ({ ...values, scheduleSlots: sortSchedule(values.scheduleSlots), schedule: formatSchedule(values.scheduleSlots) }));
+}).strict().refine(values => Boolean(values.scheduleSlots) !== Boolean(values.flexibleSchedule), {
+  message: 'Choose a playing schedule or flexible availability.', path: ['scheduleSlots'],
+}).transform(({ flexibleSchedule, ...values }) => ({
+  ...values, scheduleSlots: sortSchedule(values.scheduleSlots || []),
+  schedule: flexibleSchedule ? 'Flexible' : formatSchedule(values.scheduleSlots),
+}));
 export const has = (list, user) => list.some(value => String(value) === String(user));
 const clean = doc => { const { _id, __v, managers, logoImage, createdBy, updatedBy, closedBy, lastApplicationAdmissionAt, ...values } = doc.toObject ? doc.toObject() : doc; return { id: String(_id), ...values }; };
 const organizationDto = org => ({ ...clean(org), logoUrl: organizationLogo(org) });
@@ -118,7 +123,7 @@ export function recruitmentRoutes(storage) {
   });
   router.post('/organizations', async (req, res) => {
     const values = parse(orgValues, req.body);
-    res.status(201).json({ organization: organizationDto(await Organization.create({ ...values, managers: [req.user._id] })) });
+    res.status(201).json({ organization: organizationDto(await Organization.create({ ...values, createdBy: req.user._id, managers: [req.user._id] })) });
   });
   router.put('/organizations/:id', async (req, res) => {
     const org = await orgManager(req, req.params.id), values = parse(orgValues, req.body);

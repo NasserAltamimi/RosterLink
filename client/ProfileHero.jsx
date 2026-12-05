@@ -11,6 +11,7 @@ export default function ProfileHero({ profile, sections, games, owner = false, a
       <IdentityMark className="avatar person-mark" name={profile.displayName} src={profile.profileImageUrl} alt={owner ? t("Your player avatar") : t("Player avatar")} />
       <div className="profile-hero-name"><p className="eyebrow">{t("Player profile")}</p><Heading dir="auto">{profile.displayName}</Heading>
         {details.length > 0 && <p className="muted small" dir="auto">{details.map((value, i) => <span key={i}>{i > 0 && ' · '}<bdi>{value}</bdi></span>)}</p>}
+        {profile.bio && <p className="preserve-lines" dir="auto">{profile.bio}</p>}
         {profile.openToOffers && <span className="badge offers">{t("Open to offers")}</span>}
       </div>
       <div className="profile-hero-actions">{actions}</div>

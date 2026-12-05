@@ -21,15 +21,9 @@ import { PlayerIdentity } from './IdentityClaims.jsx';
 
 function Overview({ profile, sections, games, navigate }) {
   return <>
-    <ProfileHero profile={profile} sections={sections} games={games} owner navigation={[[ 'game-experience', 'Game experience' ], ['posts', 'Posts'], ['my-organizations', 'My Organizations']]}
+    <ProfileHero profile={profile} sections={sections} games={games} owner navigation={[[ 'game-experience', 'Game experience' ], ['posts', 'Posts']]}
       actions={<><a className="button secondary" href={`/p/${profile.id}`}>{t("View public profile")}</a><CopyLink path={`/p/${profile.id}`} label={t("Copy public link")} /></>} />
     <Connections key={profile.id} kind="player" id={profile.id} name={profile.displayName} user={true} />
-    <div className="profile-layout-body">
-      <aside className="profile-summary">
-        <section className="card form-card"><h2>{t("About")}</h2><p className="preserve-lines muted" dir="auto">{profile.bio || t("Tell teams about your play style and competitive goals.")}</p>{!profile.bio && <a className="text-button" href="/profile/edit">{t("Add a bio")}</a>}</section>
-        <div id="my-organizations"><ProfileOrganizations profileId={profile.id} /></div>
-        <PlayerIdentity />
-      </aside>
     <div className="profile-record">
     <div className="section-title" id="game-experience"><h2>{t("Game experience")}</h2><button className="text-button" onClick={() => navigate('games')}>{t("Manage games ↗")}</button></div>
     {sections.length ? sections.map(section => {
@@ -39,9 +33,10 @@ function Overview({ profile, sections, games, navigate }) {
         <LegacyDetails details={section.legacyDetails} />
       </div></section>;
     }) : <section className="card empty-state"><span className="empty-symbol" aria-hidden="true">＋</span><h3>{t("Put your game on the map.")}</h3><p className="muted">{t("Add your game experience, rank, and availability.")}</p><button className="button primary" onClick={() => navigate('games')}>{t("Add your first game ↗")}</button></section>}
+    <ProfileOrganizations profileId={profile.id} />
     <Posts kind="player" id={profile.id} signedIn />
     </div>
-  </div></>;
+  </>;
 }
 
 export default function PlayerWorkspace({ tab }) {
@@ -83,6 +78,7 @@ export default function PlayerWorkspace({ tab }) {
               <div id="profile-details"><ProfileForm key={profile.id} profile={profile} onSaved={result => updateProfile(result.profile)} /></div>
               <div id="profile-images"><Images profile={profile} onSaved={updateProfile} /></div>
               <div id="profile-privacy"><PrivacySettings key={`privacy-${profile.id}`} profile={profile} onSaved={result => updateProfile(result.profile)} /></div>
-            </div></div> : <Games key={requestedGame} requestedGame={requestedGame} profile={profile} games={games} sections={sections} onSaved={saveSection} onRemoved={id => setData(previous => ({ ...previous, sections: previous.sections.filter(section => section.gameId !== id) }))} />}
+            <details className="card form-card"><summary>{t("Liquipedia identity verification")}</summary><PlayerIdentity /></details>
+            </div></div> : <Games key={requestedGame} requestedGame={requestedGame} profile={profile} games={games} sections={sections} onSaved={section => { saveSection(section); setPage('overview'); }} onRemoved={id => setData(previous => ({ ...previous, sections: previous.sections.filter(section => section.gameId !== id) }))} />}
   </>;
 }

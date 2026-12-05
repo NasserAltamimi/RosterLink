@@ -73,7 +73,7 @@ export function profileRoutes(storage, liquipediaTournaments) {
   router.get('/:profileId/affiliations', async (req, res) => res.json({ affiliations: await profileAffiliations(req.profile) }));
   router.patch('/:profileId/affiliations', async (req, res) => {
     const { key, published } = parse(z.strictObject({
-      key: z.string().regex(/^(organization|team):[a-f\d]{24}$/i), published: z.boolean(),
+      key: z.string().regex(/^(organization|team|player):[a-f\d]{24}$/i), published: z.boolean(),
     }), req.body);
     if (published && !(await profileAffiliations(req.profile)).some(item => item.key === key)) {
       throw new HttpError(409, 'This affiliation is no longer available.');
