@@ -45,6 +45,11 @@ test('SF-22–29 track one application, protect recruiter actions, and atomicall
   const playerOrg = (await write(player, 'post', '/organizations', { ...orgValues, name: 'Applicant Organization' }).expect(201)).body.organization;
   await write(player, 'post', `/organizations/${playerOrg.id}/teams`, { ...teamValues, gameId: game.id }).expect(201);
   const opening = await createOpening();
+  const found = (await get('/openings?q=' + encodeURIComponent(orgA.name)).expect(200)).body.openings;
+  assert.ok(found.some(item => item.id === opening.id));
+  const orgResults = (await get('/discovery/accounts?kind=organization&q=' + encodeURIComponent(orgA.name)).expect(200)).body.accounts;
+  assert.ok(orgResults.some(item => item.id === orgA.id));
+  assert.ok(orgResults.every(item => item.kind === 'organization'));
   await write(owner, 'post', `/organizations/${orgA.id}/roles`, { email: scoped.email, teamId: teamA.id }).expect(204);
   const target = `/applications/opening/${opening.id}`;
   const values = { introduction: 'I can help with rotation.', availability: 'After 20:00 Asia/Riyadh', submissionId: randomUUID() };
@@ -110,6 +115,8 @@ test('SF-22–29 track one application, protect recruiter actions, and atomicall
   await action(player, 'decline', 3).expect(409);
   assert.equal((await owner.agent.get(`/api${detail}`).expect(200)).body.application.invitation.status, 'attending');
   await action(owner, 'accept', 4).expect(200);
+  const memberships = (await player.agent.get('/api/profiles/' + profile.id + '/affiliations').expect(200)).body.affiliations;
+  assert.ok(memberships.some(item => item.role === 'Player' && item.teamId === teamA.id && item.organizationId === orgA.id));
   await action(player, 'withdraw', 5).expect(409);
   const myApps = (await player.agent.get('/api/applications').expect(200)).body.applications;
   assert.equal(myApps[0].status, 'accepted');

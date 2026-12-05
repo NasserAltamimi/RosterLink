@@ -11,7 +11,7 @@ import IdentityMark from './IdentityMark.jsx';
 import { displayDate as dateTime, quantity } from './presentation.js';
 
 const actionFeedback = {
-  review: 'Application marked in review.', shortlist: 'Candidate shortlisted.', accept: 'Application accepted. The player was notified.',
+  review: 'Application marked in review.', shortlist: 'Candidate shortlisted.', accept: 'Application accepted. The player was notified in RosterLink.',
   reject: 'Decision saved. The player was notified.', withdraw: 'Application withdrawn.',
   attend: 'Tryout accepted. The team was notified.', decline: 'Tryout declined. The team was notified.',
 };
@@ -194,7 +194,7 @@ function ApplicationDetail({ initial, reload }) {
         {!manager && invitation && <Invitation value={invitation} compact />}
         <Notice error={error} />
         {error?.status === 409 ? <button className="button secondary" onClick={reload}>{t("Refresh application")}</button> :
-          confirm ? <div className="confirm-action"><p>{t({ accept: 'Accept this application and notify the player?', reject: 'Close this application and notify the player?', withdraw: 'Withdraw this application and notify the team?', decline: 'Decline this tryout and notify the team?' }[confirm])}</p><button className="button primary" type="button" disabled={busy} onClick={() => send(confirm)}>{t(applicationActions[confirm])}</button><button className="button secondary" type="button" disabled={busy} onClick={() => setConfirm('')}>{t("Cancel")}</button></div>
+          confirm ? <div className="confirm-action"><p>{t({ accept: 'Accept this application and notify the player in RosterLink?', reject: 'Close this application and notify the player?', withdraw: 'Withdraw this application and notify the team?', decline: 'Decline this tryout and notify the team?' }[confirm])}</p><button className="button primary" type="button" disabled={busy} onClick={() => send(confirm)}>{t(applicationActions[confirm])}</button><button className="button secondary" type="button" disabled={busy} onClick={() => setConfirm('')}>{t("Cancel")}</button></div>
             : showInvitation ? <form onSubmit={event => { event.preventDefault(); send('invite'); }}>
               <Field label={t("Tryout date and time")} type="datetime-local" required value={when} disabled={busy} onChange={event => setWhen(event.target.value)} help={t('Enter the time in {zone}. Both sides will see the time zone.', { zone: isolate(timezone) })} error={error?.fields?.startsAt} />
               <Field label={t("Tryout notes")} as="textarea" required maxLength={1000} value={notes} disabled={busy} onChange={event => setNotes(event.target.value)} help={t("Include how to join and what to prepare.")} error={error?.fields?.notes} dir="auto" />
@@ -219,7 +219,7 @@ export function ApplicationPage({ id }) {
 }
 
 export function Notifications() {
-  const result = useResource('/applications/notifications');
+  const result = useResource('/applications/notifications', 30000);
   const [error, setError] = useState(null);
   const [onlyUnread, setOnlyUnread] = useState(false);
   async function open(event, item) {

@@ -12,6 +12,7 @@ export function resolveRoute(pathname) {
   const management = path.match(/^\/manage\/organizations\/([a-f\d]{24})(?:\/(edit|teams\/new|teams\/([a-f\d]{24})(?:\/(edit))?))?$/i);
   if (management) return { page: 'management', destination: 'organizations', private: true, organizationId: management[1], action: management[2] || '', teamId: management[3], editTeam: Boolean(management[4]) };
   if (path === '/feed') return { page: 'feed', destination: 'feed' };
+  if (path === '/search') return { page: 'search', destination: 'search', private: true };
   if (path === '/openings') return { page: 'openings', destination: 'openings' };
   if (path === '/applications') return { page: 'applications', destination: 'applications', private: true };
   if (path === '/notifications') return { page: 'notifications', destination: 'notifications', private: true };

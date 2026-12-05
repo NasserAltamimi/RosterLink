@@ -2,13 +2,11 @@ import { isolate, t } from './i18n.js';
 import { useState } from 'react';
 import { api } from './api.js';
 import { Notice } from './components.jsx';
-import useResource from './useResource.js';
 import { useToast } from './Toasts.jsx';
 import IdentityMark from './IdentityMark.jsx';
 
-export default function ProfileOrganizations({ profileId }) {
+export default function ProfileOrganizations({ profileId, result }) {
   const path = `/profiles/${profileId}/affiliations`;
-  const result = useResource(path);
   const [busy, setBusy] = useState(null), [error, setError] = useState(null);
   const [changes, setChanges] = useState({});
   const notify = useToast();

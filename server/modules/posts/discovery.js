@@ -91,15 +91,16 @@ export function discoveryRoutes() {
   });
 
   router.get('/accounts', async (req,res) => {
-    const { q, start } = parse(z.strictObject({ q: search, start: offset }), req.query);
+    const { q, start, kind: selected } = parse(z.strictObject({ q: search, start: offset, kind: z.enum(['player', 'organization', 'team']).optional() }), req.query);
     const user = await sessionUser(req);
     const pattern = literal(q.replace(/^@(?=.)/, ''));
     const pipeline = kind => [
       { $match: { [nameField(kind)]: pattern } },
       { $project: { name: '$' + nameField(kind), kind: { $literal: kind } } },
     ];
-    const rows = await PlayerProfile.aggregate([
-      ...pipeline('player'), ...kinds.slice(1).map(kind => ({ $unionWith: { coll: authorModels[kind].collection.name, pipeline: pipeline(kind) } })),
+    const [first, ...others] = selected ? [selected] : kinds;
+    const rows = await authorModels[first].aggregate([
+      ...pipeline(first), ...others.map(kind => ({ $unionWith: { coll: authorModels[kind].collection.name, pipeline: pipeline(kind) } })),
       { $sort: { name: 1, kind: 1, _id: 1 } }, { $skip: start }, { $limit: limit + 1 },
     ]).collation({ locale: 'en', strength: 2 });
     const refs = rows.slice(0,limit).map(row => ({ kind: row.kind, target: row._id }));

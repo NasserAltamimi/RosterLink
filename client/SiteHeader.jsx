@@ -10,6 +10,7 @@ const destinations = [
   ['applications', '/applications', 'Applications', ClipboardList],
   ['organizations', '/organizations', 'Organizations', Building2],
   ['feed', '/feed', 'Feed', Newspaper],
+  ['search', '/search', 'Search', Search],
   ['openings', '/openings', 'Openings', Search],
   ['tournaments', '/tournaments', 'Tournaments', Trophy],
 ];

@@ -6,6 +6,7 @@ import ProfileForm from './ProfileForm.jsx';
 import Images from './Images.jsx';
 import Games from './Games.jsx';
 import ProfileOrganizations from './ProfileOrganizations.jsx';
+import useResource from './useResource.js';
 import { ExperienceSource } from './LiquipediaExperience.jsx';
 import PrivacySettings from './PrivacySettings.jsx';
 import { Loading, Notice } from './components.jsx';
@@ -19,8 +20,9 @@ import ProfileHero from './ProfileHero.jsx';
 import { PlayerIdentity } from './IdentityClaims.jsx';
 
 function Overview({ profile, sections, games, navigate }) {
+  const memberships = useResource(`/profiles/${profile.id}/affiliations`, 30000);
   return <>
-    <ProfileHero profile={profile} sections={sections} games={games} owner navigation={[[ 'game-experience', 'Game experience' ], ['posts', 'Posts']]}
+    <ProfileHero profile={profile} affiliations={memberships.data?.affiliations} sections={sections} games={games} owner navigation={[[ 'game-experience', 'Game experience' ], ['posts', 'Posts']]}
       actions={<><a className="button secondary" href={`/p/${profile.id}`}>{t("View public profile")}</a><CopyLink path={`/p/${profile.id}`} label={t("Copy public link")} /></>} />
     <Connections key={profile.id} kind="player" id={profile.id} name={profile.displayName} user={true} />
     <div className="profile-record">
@@ -32,7 +34,7 @@ function Overview({ profile, sections, games, navigate }) {
         <LegacyDetails details={section.legacyDetails} />
       </div></section>;
     }) : <section className="card empty-state"><span className="empty-symbol" aria-hidden="true">＋</span><h3>{t("Put your game on the map.")}</h3><p className="muted">{t("Add your game experience, rank, and availability.")}</p><button className="button primary" onClick={() => navigate('games')}>{t("Add your first game ↗")}</button></section>}
-    <ProfileOrganizations profileId={profile.id} />
+    <ProfileOrganizations profileId={profile.id} result={memberships} />
     <Posts kind="player" id={profile.id} signedIn />
     </div>
   </>;

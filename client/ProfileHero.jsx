@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { displayLanguage } from './presentation.js';
 import IdentityMark from './IdentityMark.jsx';
 
-export default function ProfileHero({ profile, sections, games, owner = false, actions, navigation }) {
+export default function ProfileHero({ profile, affiliations = profile.affiliations || [], sections, games, owner = false, actions, navigation }) {
   const Heading = owner ? 'h2' : 'h1';
   const details = [profile.region, profile.languages?.map(displayLanguage).join(' / ')].filter(Boolean);
   return <section className="card player-card profile-hero-card">
@@ -12,6 +12,11 @@ export default function ProfileHero({ profile, sections, games, owner = false, a
       <div className="profile-hero-name"><p className="eyebrow">{t("Player profile")}</p><Heading dir="auto">{profile.displayName}</Heading>
         {details.length > 0 && <p className="muted small" dir="auto">{details.map((value, i) => <span key={i}>{i > 0 && ' · '}<bdi>{value}</bdi></span>)}</p>}
         {profile.bio && <p className="preserve-lines" dir="auto">{profile.bio}</p>}
+        {affiliations.filter(item => item.role === 'Player').map(item => <p key={item.teamId}>
+          <span className="badge">{t('Current player')}</span>{' '}
+          <a href={'/teams/' + item.teamId}><bdi>{item.team}</bdi></a>{' · '}
+          <a href={'/organizations/' + item.organizationId}><bdi>{item.organization}</bdi></a>
+        </p>)}
         {profile.openToOffers && <span className="badge offers">{t("Open to offers")}</span>}
       </div>
       <div className="profile-hero-actions">{actions}</div>

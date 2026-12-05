@@ -82,9 +82,17 @@ async function decoratedOpenings(query) {
 export function recruitmentRoutes(storage) {
   const router = Router();
   router.get('/openings', async (req, res) => {
-    const filters = parse(z.object({ game: id.optional(), role: text(100).optional(), region: text(100).optional(), language: text(100).optional() }).strict(), req.query);
+    const filters = parse(z.object({ q: text(100).optional(), game: id.optional(), role: text(100).optional(), region: text(100).optional(), language: text(100).optional() }).strict(), req.query);
     const query = { status: 'active', deadline: { $gt: new Date() } };
     if (filters.game) query.game = filters.game;
+    if (filters.q) {
+      const pattern = new RegExp(filters.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const [organizations, games] = await Promise.all([
+        Organization.distinct('_id', { name: pattern }), Game.distinct('_id', { name: pattern }),
+      ]);
+      const teams = await Team.distinct('_id', { $or: [{ name: pattern }, { organization: { $in: organizations } }] });
+      query.$or = [{ role: pattern }, { region: pattern }, { team: { $in: teams } }, { game: { $in: games } }];
+    }
     // Escape user text; filters are literal, case-insensitive substrings, never executable regex.
     for (const key of ['role', 'region', 'language']) if (filters[key]) query[key] = { $regex: filters[key].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     res.json({ openings: await decoratedOpenings(query) });

@@ -16,6 +16,7 @@ import PublicProfile from './PublicProfile.jsx';
 import PasswordRecovery from './PasswordRecovery.jsx';
 import Recruitment from './Recruitment.jsx';
 import Feed from './Feed.jsx';
+import SearchPage from './SearchPage.jsx';
 import Tournaments from './Tournaments.jsx';
 import { ApplicationList, ApplicationPage, Notifications } from './Applications.jsx';
 import { Loading, Notice } from './components.jsx';
@@ -56,7 +57,7 @@ export default function App() {
     return () => { window.removeEventListener('session-expired', expired); window.removeEventListener('hashchange', hashChanged); };
   }, []);
   useEffect(() => {
-    const title = { feed: 'Feed', workspace: 'My Workspace', profile: 'My Profile', organizations: 'Organizations', management: 'Organization management', openings: 'Openings', tournaments: 'Tournaments', applications: 'My Applications', application: 'Application', applicants: 'Applicants', notifications: 'Notifications', auth: 'Account access', 'public-profile': 'Player profile', 'public-detail': 'Recruitment', recovery: 'Account recovery' }[route.page];
+    const title = { search: 'Search', feed: 'Feed', workspace: 'My Workspace', profile: 'My Profile', organizations: 'Organizations', management: 'Organization management', openings: 'Openings', tournaments: 'Tournaments', applications: 'My Applications', application: 'Application', applicants: 'Applicants', notifications: 'Notifications', auth: 'Account access', 'public-profile': 'Player profile', 'public-detail': 'Recruitment', recovery: 'Account recovery' }[route.page];
     document.title = `${t(title || 'Home')} — RosterLink`;
   }, [route.page, language]);
   useEffect(() => {
@@ -87,6 +88,7 @@ export default function App() {
   else if (route.page === 'profile') content = <PlayerWorkspace key={user.id} tab={route.tab} />;
   else if (route.page === 'public-profile') content = <PublicProfile profileId={publicProfileRoute(path)?.profileId} user={user} />;
   else if (route.page === 'feed') content = <Feed key={user?.id || 'guest'} user={user} />;
+  else if (route.page === 'search') content = <SearchPage key={routeKey} user={user} />;
   else if (route.page === 'tournaments') content = <Tournaments />;
   else if (route.page === 'applications' || route.page === 'applicants') content = <ApplicationList key={path} openingId={route.id} />;
   else if (route.page === 'application') content = <ApplicationPage key={route.id} id={route.id} />;
