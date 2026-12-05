@@ -15,6 +15,11 @@ async function initialize() {
   return createApp({ ...config, production:true, trustProxy:true });
 }
 export default async function handler(req,res) {
+  // Vercel forwards rewrite and share-link parameters to Express routes.
+  const url = new URL(req.url, 'https://localhost');
+  url.searchParams.delete('path');
+  url.searchParams.delete('_vercel_share');
+  req.url = url.pathname + url.search;
   let app;
   try {
     pending ??= initialize();
