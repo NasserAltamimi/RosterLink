@@ -7,6 +7,7 @@ import Moderation, { MyReports } from './Moderation.jsx';
 import { OrganizationIdentityReview } from './IdentityClaims.jsx';
 import { navigate, useLocation } from './navigation.js';
 import Auth from './Auth.jsx';
+import VerifyCode from './VerifyCode.jsx';
 import Landing from './Landing.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import Workspace from './Workspace.jsx';
@@ -78,7 +79,7 @@ export default function App() {
   if (session.loading) content = <Loading />;
   else if (session.error) content = <><h1>{t("Let’s reconnect.")}</h1><Notice error={session.error} /><button className="button primary" onClick={bootstrap}>{t("Try again")}</button></>;
   else if (!user && (route.private || ['feed', 'openings', 'tournaments'].includes(route.page))) content = <section className="card sign-in-state"><p className="eyebrow">{t("ONE ACCOUNT. EVERY OPPORTUNITY.")}</p><h1>{t("Log in to continue.")}</h1><p className="muted">{t("Use your RosterLink account for your player profile and organization or team management.")}</p><div className="heading-actions"><a className="button primary" href={`/login?next=${encodeURIComponent(routeKey)}`}>{t("Log in")}</a><a className="button secondary" href={`/register?next=${encodeURIComponent(routeKey)}`}>{t("Create account")}</a></div></section>;
-  else if (route.page === 'auth') content = user ? <Redirect href={safeReturnTo(new URLSearchParams(location.search).get('next'))} /> : <Auth key={route.mode} mode={route.mode} onAuthenticated={authenticated} />;
+  else if (route.page === 'auth') content = user ? <Redirect href={safeReturnTo(new URLSearchParams(location.search).get('next'))} /> : route.verifying ? <VerifyCode key={route.mode} mode={route.mode} onAuthenticated={authenticated} /> : <Auth key={route.mode} mode={route.mode} />;
   else if (route.page === 'recovery') content = <RecoveryPage key={`${routeKey}-${recoveryVisit}`} />;
   else if (route.page === 'workspace') content = user ? <Workspace key={user.id} /> : <Landing />;
   else if (route.page === 'profile') content = <PlayerWorkspace key={user.id} tab={route.tab} />;
@@ -96,7 +97,7 @@ export default function App() {
   else content = <section className="card empty-state"><h1>{t("Page not found.")}</h1><p className="muted">{t("This link does not lead to a RosterLink page.")}</p><a className="button primary" href={user ? '/workspace' : '/'}>{t("Back to RosterLink")}</a></section>;
   const authLayout = !session.loading && !session.error && (route.page === 'recovery' || (!user && route.page === 'auth'));
   const landing = !session.loading && !session.error && !user && path === '/';
-  return <><SiteHeader user={user} current={user && route.page === 'workspace' ? 'workspace' : route.destination} routeKey={routeKey} logout={logout} loggingOut={loggingOut} />
+  return <>{!route.verifying && <SiteHeader user={user} current={user && route.page === 'workspace' ? 'workspace' : route.destination} routeKey={routeKey} logout={logout} loggingOut={loggingOut} />}
     <main id="main-content" tabIndex={-1} className={authLayout ? 'account-page' : landing ? 'site-landing' : `app-main${user ? ' app-main-signed-in' : ''}`}><Notice error={logoutError} />{content}
       {!authLayout && <footer className="workspace-footer"><span>RosterLink © {new Date().getFullYear()}</span><span>{t("Esports recruitment")}</span></footer>}
     </main></>;

@@ -46,3 +46,7 @@ export async function consumeChallenge(req, { email, purpose, code }, secret) {
   await Challenge.updateOne({ ...scoped, digest: { $ne: expected } }, { $inc: { remaining: -1 } });
   throw invalid();
 }
+
+export async function pendingChallenge(req, purpose) {
+  return Challenge.findOne({ sessionId: req.sessionID, purpose, expiresAt: { $gt: new Date() } }).sort({ sentAt: -1 });
+}

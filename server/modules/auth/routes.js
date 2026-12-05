@@ -6,7 +6,7 @@ import { User } from './model.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { HttpError, parse } from '../../lib/errors.js';
 import { passwordResetRoutes } from './reset.js';
-import { sendChallenge, consumeChallenge } from './otp.js';
+import { sendChallenge, consumeChallenge, pendingChallenge } from './otp.js';
 
 export const credentials = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.').max(254),
@@ -76,6 +76,20 @@ export function authRoutes({ secureCookies = false, origin, resetMailer, otpMail
     await sendChallenge(req, { email, purpose: 'login', userId: user._id, version: user.sessionVersion }, otpMailer, sessionSecret);
     res.status(202).json({ verificationRequired: true });
   });
+  const pendingRequest = z.object({ purpose: z.enum(['login', 'register']) }).strict();
+  router.get('/pending-code', async (req, res) => {
+    const { purpose } = parse(pendingRequest, req.query);
+    const challenge = await pendingChallenge(req, purpose);
+    res.json({ pending: challenge ? { email: challenge.email, resendAt: challenge.sentAt.getTime() + 60000 } : null });
+  });
+  router.post('/resend-code', limiter, async (req, res) => {
+    const { purpose } = parse(pendingRequest, req.body);
+    const challenge = await pendingChallenge(req, purpose);
+    if (!challenge) throw new HttpError(410, 'Verification expired. Please start again.');
+    const { email, passwordHash, userId, version } = challenge;
+    await sendChallenge(req, { purpose, email, passwordHash, userId, version }, otpMailer, sessionSecret);
+    res.status(202).json({ resendAt: Date.now() + 60000 });
+  });
   router.post('/verify-code', async (req, res) => {
     const input = parse(credentials.pick({ email: true }).extend({
       purpose: z.enum(['login', 'register']), code: z.string().regex(/^\d{6}$/),
@@ -85,8 +99,8 @@ export function authRoutes({ secureCookies = false, origin, resetMailer, otpMail
       const user = await User.create({ email: pending.email, passwordHash: pending.passwordHash });
       return authenticate(req, user, res, 201);
     }
-    const user = await User.findOne({ _id: pending.userId, status: 'active', sessionVersion: pending.version });
-    if (!user) throw new HttpError(401, 'Please log in again.');
+    const user = await User.findOne({ _id: pending.userId, status: 'active' });
+    if (!user || user.sessionVersion !== pending.version) throw new HttpError(401, 'Please log in again.');
     await authenticate(req, user, res);
   });
   router.post('/logout', async (req, res) => {

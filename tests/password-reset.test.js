@@ -56,6 +56,23 @@ test('registration is pending until a session-bound code is consumed, and login 
   await post(other, 'verify-code', { email, purpose: 'login', code }).expect(400);
 });
 async function account(email) { return User.create({ email, passwordHash: await hashPassword(oldPassword) }); }
+test('an existing account without a stored session version can resume the verification screen and sign in', async () => {
+  let code;
+  const application = makeApp({ otpMailer: async message => { code = message.code; } });
+  const email = 'legacy-login@example.invalid';
+  const user = await account(email);
+  await User.collection.updateOne({ _id: user._id }, { $unset: { sessionVersion: '' } });
+  const client = await visitor(application);
+  await post(client, 'login', { email, password: oldPassword }).expect(202);
+  const path = '/api/auth/pending-code?purpose=login';
+  assert.equal((await client.agent.get(path).expect(200)).body.pending.email, email);
+  assert.equal((await (await visitor(application)).agent.get(path)).body.pending, null);
+  await post(client, 'resend-code', { purpose: 'login' }).expect(429);
+  await mongoose.model('EmailChallenge').updateOne({ email }, { sentAt: new Date(Date.now() - 61000) });
+  await post(client, 'resend-code', { purpose: 'login' }).expect(202);
+  await post(client, 'verify-code', { email, code, purpose: 'login' }).expect(200);
+  assert.equal((await client.agent.get('/api/auth/session')).body.user.email, email);
+});
 async function resetLink(client, email) {
   const count = messages.length;
   await post(client, 'forgot-password', { email }).set('Host', 'attacker.example').expect(202);

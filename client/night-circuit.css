@@ -541,3 +541,10 @@ html[lang=ar] .landing-copy h1 { font-size: clamp(3.1rem, 7.4vw, 7rem); }
 .composing-tryout .application-answers { margin-block-start: 1.5rem; }
 .composing-tryout .application-sidebar { position: static; }
 .composing-tryout textarea { min-block-size: 6rem; }
+.otp-page { min-height: 100svh; display: grid; grid-template-rows: auto 1fr; justify-items: center; padding: clamp(24px, 5vh, 48px) 20px; }
+.otp-panel { align-self: center; width: min(100%, 25rem); display: grid; gap: 1rem; text-align: center; }
+.otp-panel h1, .otp-panel p { margin: 0; }
+.otp-panel form { display: grid; gap: 1rem; }
+.otp-panel input { text-align: center; letter-spacing: .35em; font-size: 1.5rem; }
+.otp-panel .text-button { justify-self: center; }
+.otp-panel button:disabled { opacity: .55; }
