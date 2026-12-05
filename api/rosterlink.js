@@ -20,6 +20,7 @@ export default async function handler(req,res) {
   url.searchParams.delete('path');
   url.searchParams.delete('_vercel_share');
   req.url = url.pathname + url.search;
+  if (Object.hasOwn(req, 'query')) delete req.query;
   let app;
   try {
     pending ??= initialize();
