@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { Field, Notice, PasswordField } from './components.jsx';
 import { ArrowUpRight } from 'lucide-react';
 
-export default function Auth({ children, mode: initialMode, embedded = false }) {
+export default function Auth({ children, mode: initialMode, embedded = false, onVerificationStarted }) {
   const mode = initialMode || (location.pathname === '/login' ? 'login' : 'register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,13 +15,15 @@ export default function Auth({ children, mode: initialMode, embedded = false }) 
   async function submit(event) {
     event.preventDefault(); setError(null); setBusy(true);
     try {
-      await api(`/auth/${mode}`, { method: 'POST', body: { email, password }, timeout: 45000 });
-      navigate(`/${mode}/verify${location.search}`);
+      const challenge = await api(`/auth/${mode}`, { method: 'POST', body: { email, password }, timeout: 45000 });
+      onVerificationStarted?.();
+      navigate(`/${mode}/verify${location.search}`, { state: { pending: { email: challenge.email, resendAt: challenge.resendAt } } });
     } catch (error) {
       if (error.status === 429) {
         const status = await api(`/auth/pending-code?purpose=${mode}`).catch(() => null);
         if (status?.pending?.email === email.trim().toLowerCase()) {
-          navigate(`/${mode}/verify${location.search}`);
+          onVerificationStarted?.();
+          navigate(`/${mode}/verify${location.search}`, { state: { pending: status.pending } });
           return;
         }
       }

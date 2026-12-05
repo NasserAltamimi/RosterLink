@@ -12,7 +12,6 @@ import { Loading, Notice } from './components.jsx';
 import { LegacyDetails } from './Experience.jsx';
 import { gameFields } from '../shared/game-form.js';
 import { displayGameDetail, displayPlacement } from './presentation.js';
-import IdentityMark from './IdentityMark.jsx';
 import CopyLink from './CopyLink.jsx';
 import { Connections } from './Connections.jsx';
 import Posts from './Posts.jsx';
@@ -28,7 +27,7 @@ function Overview({ profile, sections, games, navigate }) {
     <div className="section-title" id="game-experience"><h2>{t("Game experience")}</h2><button className="text-button" onClick={() => navigate('games')}>{t("Manage games ↗")}</button></div>
     {sections.length ? sections.map(section => {
       const game = games.find(game => game._id === section.gameId);
-      return <section className="card game-summary" id={`game-${section.gameId}`} key={section.id}><IdentityMark className="game-monogram" name={game?.name || 'Game'} src={game?.imageUrl} /><div className="game-summary-body"><div className="section-heading"><div><h3>{game?.name || t("Saved game")}</h3>{section.details.rank && <span className="rank-label"><strong dir="auto">{section.details.rank}</strong><span>{t("Self-reported rank")}</span></span>}</div>{game && <a className="text-button" href={`/profile/games?game=${game._id}`}>{t("Edit game profile")}</a>}</div><dl className="game-details">{gameFields.filter(field => field.key !== 'rank' && section.details[field.key]).map(field => <div key={field.key}><dt>{field.key === 'availability' ? t("Availability") : t(field.label)}</dt><dd dir="auto">{displayGameDetail(field.key, section.details[field.key])}</dd></div>)}</dl>
+      return <section className="card game-summary" id={`game-${section.gameId}`} key={section.id}><div className="game-summary-body"><div className="section-heading"><div><h3>{game?.name || t("Saved game")}</h3>{section.details.rank && <span className="rank-label"><strong dir="auto">{section.details.rank}</strong><span>{t("Self-reported rank")}</span></span>}</div>{game && <a className="text-button" href={`/profile/games?game=${game._id}`}>{t("Edit game profile")}</a>}</div><dl className="game-details">{gameFields.filter(field => field.key !== 'rank' && section.details[field.key]).map(field => <div key={field.key}><dt>{field.key === 'availability' ? t("Availability") : t(field.label)}</dt><dd dir="auto">{displayGameDetail(field.key, section.details[field.key])}</dd></div>)}</dl>
         {Boolean(section.experience?.length) && <div className="experience-summary"><h4>{t("Competitive experience · Self-reported")}</h4><p className="muted small">{t("Competition metadata does not verify identity, participation, or results.")}</p><ul>{section.experience.map((entry, index) => <li key={index}><strong dir="auto">{entry.name}</strong> <span dir="auto">{entry.edition}{entry.stage && ` · ${entry.stage}`} · {displayPlacement(entry)}</span><p className="muted small"><ExperienceSource entry={entry} />{' ' + t("· Participation and results: self-reported")}</p></li>)}</ul></div>}
         <LegacyDetails details={section.legacyDetails} />
       </div></section>;

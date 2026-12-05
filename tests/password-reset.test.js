@@ -56,6 +56,22 @@ test('registration is pending until a session-bound code is consumed, and login 
   await post(other, 'verify-code', { email, purpose: 'login', code }).expect(400);
 });
 async function account(email) { return User.create({ email, passwordHash: await hashPassword(oldPassword) }); }
+test('starting another login clears the authenticated session until the new code is verified', async () => {
+  let code;
+  const application = makeApp({ otpMailer: async message => { code = message.code; } });
+  const client = await visitor(application);
+  const email = 'repeat-login@example.invalid', credentials = { email, password: oldPassword };
+  await account(email);
+  for (let i = 0; i < 2; i++) {
+    const pending = await post(client, 'login', credentials).expect(202);
+    client.csrf = pending.body.csrfToken;
+    assert.equal((await client.agent.get('/api/auth/session')).body.user, null);
+    await client.agent.get('/api/profiles/me').expect(401);
+    const verified = await post(client, 'verify-code', { email, purpose: 'login', code }).expect(200);
+    client.csrf = verified.body.csrfToken;
+    assert.equal(verified.body.user.email, email);
+  }
+});
 test('an existing account without a stored session version can resume the verification screen and sign in', async () => {
   let code;
   const application = makeApp({ otpMailer: async message => { code = message.code; } });

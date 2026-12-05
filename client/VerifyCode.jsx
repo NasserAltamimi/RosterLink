@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { useToast } from './Toasts.jsx';
 
 export default function VerifyCode({ mode, onAuthenticated }) {
-  const [pending, setPending] = useState(null), [code, setCode] = useState('');
+  const [pending, setPending] = useState(() => history.state?.pending || null), [code, setCode] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(null);
   const [now, setNow] = useState(Date.now);
   const notify = useToast();
@@ -44,6 +44,7 @@ export default function VerifyCode({ mode, onAuthenticated }) {
   return <section className="otp-page"><Brand /><div className="otp-panel">
     <h1>{t('Check your email')}</h1>
     <Notice error={error} />
+    {!pending && !error && <p role="status">{t('Loading verification…')}</p>}
     {pending && <>
       <p>{t('Enter the six-digit code sent to')} <bdi>{pending.email}</bdi>.</p>
       <form onSubmit={verify}>

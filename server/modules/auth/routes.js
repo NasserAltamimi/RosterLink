@@ -29,7 +29,7 @@ export function csrfProtection(req, res, next) {
 }
 
 export async function sessionUser(req) {
-  if (!req.session.userId) return null;
+  if (!req.session.userId || !req.session.emailVerifiedAt) return null;
   const user = await User.findOne({ _id: req.session.userId, status: 'active' });
   return user && (req.session.sessionVersion ?? 0) === user.sessionVersion ? user : null;
 }
@@ -55,16 +55,25 @@ export function authRoutes({ secureCookies = false, origin, resetMailer, otpMail
   const authenticate = async (req, user, res, status = 200) => {
     await regenerate(req);
     req.session.userId = user.id;
+    req.session.emailVerifiedAt = Date.now();
     req.session.sessionVersion = user.sessionVersion;
     const token = csrfToken(req);
     await saveSession(req);
     res.status(status).json({ user: safeUser(user), csrfToken: token });
   };
+  async function beginVerification(req, res, pending) {
+    if (req.session.userId) {
+      await regenerate(req);
+      csrfToken(req);
+      await saveSession(req);
+    }
+    await sendChallenge(req, pending, otpMailer, sessionSecret);
+    res.status(202).json({ verificationRequired: true, csrfToken: csrfToken(req), email: pending.email, resendAt: Date.now() + 60000 });
+  }
   router.post('/register', limiter, async (req, res) => {
     const { email, password } = parse(credentials, req.body);
     if (await User.exists({ email })) throw new HttpError(409, 'An account with this email already exists.');
-    await sendChallenge(req, { email, purpose: 'register', passwordHash: await hashPassword(password) }, otpMailer, sessionSecret);
-    res.status(202).json({ verificationRequired: true });
+    await beginVerification(req, res, { email, purpose: 'register', passwordHash: await hashPassword(password) });
   });
   // A dummy hash keeps nonexistent-account failures on the same expensive verification path.
   const dummyHash = hashPassword(randomBytes(24).toString('hex'));
@@ -73,8 +82,7 @@ export function authRoutes({ secureCookies = false, origin, resetMailer, otpMail
     const user = await User.findOne({ email }).select('+passwordHash');
     const valid = await verifyPassword(password, user?.passwordHash || await dummyHash);
     if (!valid || !user || user.status !== 'active') throw new HttpError(401, 'Email or password is incorrect.');
-    await sendChallenge(req, { email, purpose: 'login', userId: user._id, version: user.sessionVersion }, otpMailer, sessionSecret);
-    res.status(202).json({ verificationRequired: true });
+    await beginVerification(req, res, { email, purpose: 'login', userId: user._id, version: user.sessionVersion });
   });
   const pendingRequest = z.object({ purpose: z.enum(['login', 'register']) }).strict();
   router.get('/pending-code', async (req, res) => {

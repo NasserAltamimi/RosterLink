@@ -7,10 +7,10 @@ const subscribe = callback => {
   return () => { window.removeEventListener('popstate', callback); window.removeEventListener(changed, callback); };
 };
 export const useLocation = () => useSyncExternalStore(subscribe, () => location.pathname + location.search);
-export function navigate(href, { replace = false } = {}) {
+export function navigate(href, { replace = false, state = null } = {}) {
   const url = new URL(href, location.href);
   if (url.origin !== location.origin) return location.assign(url.href);
-  history[replace ? 'replaceState' : 'pushState'](null, '', url.pathname + url.search + url.hash);
+  history[replace ? 'replaceState' : 'pushState'](state, '', url.pathname + url.search + url.hash);
   window.dispatchEvent(new Event(changed));
 }
 // Preserve ordinary link semantics: new tabs, downloads, external links and hashes.

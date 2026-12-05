@@ -9,7 +9,6 @@ import { useToast } from './Toasts.jsx';
 import { gameFields, sharedDetails } from '../shared/game-form.js';
 import { formatGameLanguageText, fromLanguageSelection, gameLanguageLimits, parseLanguageText, toLanguageSelection, validateLanguageSelection } from '../shared/languages.js';
 import { ArrowDown } from 'lucide-react';
-import GameIcon from './GameIcon.jsx';
 
 function GameForm({ game, profile, section, onSaved, onRemoved }) {
   const notify = useToast();
@@ -84,7 +83,7 @@ export default function Games({ requestedGame, profile, games, sections, onSaved
       {games.length > 0 && <Field label={t("Find a game")} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Search games")} />}
       {games.length ? <fieldset className="supported-games"><legend>{query ? t("Matching games") : t("Supported games")} <span className="muted">({number(visibleGames.length)})</span></legend><div className="game-options">{visibleGames.map(game => <label className={`game-option${selected === game._id ? ' selected' : ''}`} key={game._id}>
         <input type="radio" name="supported-game" value={game._id} checked={selected === game._id} onChange={() => setSelected(game._id)} />
-        <GameIcon game={game} /><span>{game.name}</span>{savedGames.has(game._id) && <span className="badge">{t("Added")}</span>}
+        <span>{game.name}</span>{savedGames.has(game._id) && <span className="badge">{t("Added")}</span>}
       </label>)}</div>{visibleGames.length === 0 && <p className="muted small" role="status">{t("No game matches your search.")}</p>}</fieldset> : <Notice error="The game catalog is empty. Ask the project maintainer to sync the game catalog." />}
       {game && <a className="text-button game-editor-jump" href="#game-details">{t('Go to {game} details', { game: isolate(game.name) })} <ArrowDown size={15} aria-hidden="true" /></a>}
     </section>

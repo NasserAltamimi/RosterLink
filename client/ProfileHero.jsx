@@ -19,7 +19,7 @@ export default function ProfileHero({ profile, sections, games, owner = false, a
     {sections.length > 0 && <ul className="profile-game-links" aria-label={t("Game profiles")}>{sections.map(section => {
       const game = games.find(item => item._id === section.gameId);
       return <li key={section.gameId}><a href={'#game-' + section.gameId}>
-        <IdentityMark className="game-monogram" name={game?.name || 'Game'} src={game?.imageUrl} />
+
         <span><strong dir="auto">{game?.name || t("Game")}</strong>{section.details.rank && <small>{t("Self-reported ·")} <bdi>{section.details.rank}</bdi></small>}</span>
       </a></li>;
     })}</ul>}
