@@ -7,6 +7,7 @@ const text = max => ({ type: String, required: true, trim: true, maxlength: max 
 const options = { timestamps: true, strict: 'throw' };
 export const Organization = mongoose.model('Organization', new mongoose.Schema({
   name: text(100), description: text(2000), region: text(100),
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', immutable: true },
   website: { type: String, maxlength: 500, default: '' },
   logoImage: String,
   managers: { type: [ref('User')], required: true, validate: value => value.length > 0 },

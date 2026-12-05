@@ -186,9 +186,9 @@ function ApplicationDetail({ initial, reload }) {
     <a className="back-link" href={manager ? `/manage/openings/${opening.id}/applicants` : '/applications'}><ArrowLeft size={17} aria-hidden="true" />{manager ? t("All applicants") : t("My Applications")}</a>
     <PageHeader title={manager ? profile.name : opening.role} kicker={manager ? t("Applicant review") : t("Your application")} subtitle={manager ? `${opening.role} · ${team.organizationName} / ${team.name}` : `${team.organizationName} / ${team.name}`}
       identity={<IdentityMark className={`${manager ? 'person-mark' : 'org-mark'} hero-mark`} name={manager ? profile.name : team.organizationName} src={manager ? profile.avatarUrl : team.logoUrl} />}><Status value={status} />{manager && actions.length > 0 && <a className="text-button review-jump" href="#review-actions">{t("Review actions")}</a>}</PageHeader>
-    <div className={`application-layout application-detail-layout${manager ? ' recruiter-detail' : ''}`}>
+    <div className={`application-layout application-detail-layout${showInvitation ? ' composing-tryout' : ''}${manager ? ' recruiter-detail' : ''}`}>
       <aside id="review-actions" className="card form-card application-sidebar">
-        <h2>{manager ? t("Review actions") : t("What’s next")}</h2>
+        <h2>{showInvitation ? t("Send tryout invitation") : manager ? t("Review actions") : t("What’s next")}</h2>
         {manager && invitation && <p className="small muted">{t("Tryout ·") + ' '}{invitationLabel(invitation)}</p>}
         {!manager && <p className="muted">{actions.includes('attend') ? t("Respond to your tryout invitation before the scheduled start.") : status === 'shortlisted' && invitation ? t("Your tryout details and response are recorded below.") : t(playerStatus[status])}</p>}
         {!manager && invitation && <Invitation value={invitation} compact />}
@@ -198,7 +198,7 @@ function ApplicationDetail({ initial, reload }) {
             : showInvitation ? <form onSubmit={event => { event.preventDefault(); send('invite'); }}>
               <Field label={t("Tryout date and time")} type="datetime-local" required value={when} disabled={busy} onChange={event => setWhen(event.target.value)} help={t('Enter the time in {zone}. Both sides will see the time zone.', { zone: isolate(timezone) })} error={error?.fields?.startsAt} />
               <Field label={t("Tryout notes")} as="textarea" required maxLength={1000} value={notes} disabled={busy} onChange={event => setNotes(event.target.value)} help={t("Include how to join and what to prepare.")} error={error?.fields?.notes} dir="auto" />
-              <Submit busy={busy}>{t("Send tryout invitation")}</Submit><button className="button secondary" type="button" disabled={busy} onClick={() => setShowInvitation(false)}>{t("Cancel")}</button>
+              <div className="heading-actions"><Submit busy={busy}>{t("Send tryout invitation")}</Submit><button className="button secondary" type="button" disabled={busy} onClick={() => setShowInvitation(false)}>{t("Cancel")}</button></div>
             </form> : actions.length ? <div className="recruitment-actions">{[...actions].sort((a, b) => Number(b === 'review') - Number(a === 'review')).map((action, index) => <button key={action} className={`button ${index === 0 && action !== 'withdraw' ? 'primary' : 'secondary'}`} type="button" disabled={busy} onClick={() => click(action)}>{t(applicationActions[action])}</button>)}</div>
               : manager && <p className="muted">{t("This application has reached a final status.")}</p>}
         <div className="recruitment-context">{manager && <a href="#application-answers">{t("Read application answers")}</a>}<a href={`/openings/${opening.id}`}>{t("View opening")}</a><a href={`/teams/${team.id}`}>{t("View team")}</a>{manager && <a href={`/p/${profile.id}`}>{t("View public player profile")}</a>}</div>

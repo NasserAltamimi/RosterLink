@@ -6,8 +6,19 @@ export class ApiError extends Error {
   constructor(message, status, fields = {}) { super(message); this.status = status; this.fields = fields; }
 }
 
+async function stageFile(path,method,file,onProgress) {
+  const { put } = await import('@vercel/blob/client');
+  const { token, pathname } = await api(path,{ method,body:{ requestUpload:file.type } });
+  await put(pathname,file,{ access:'private',token,contentType:file.type,
+    onUploadProgress:onProgress ? event => onProgress(event.percentage) : undefined });
+  return pathname;
+}
+
 export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) {
   if (method !== 'GET' && !csrfToken) await api('/auth/session');
+  if (import.meta.env.HOSTED_UPLOADS && body instanceof FormData && body.has('image')) {
+    body = { image:await stageFile(path,method,body.get('image')) };
+  }
   const headers = { 'Accept-Language': getLanguage() };
   if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken || '';
   if (body && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
@@ -35,6 +46,14 @@ export async function api(path, { method = 'GET', body, timeout = 15000 } = {}) 
 
 export async function uploadPost(path, method, body, onProgress) {
   if (!csrfToken) await api('/auth/session');
+  if (import.meta.env.HOSTED_UPLOADS) {
+    const uploads = [];
+    const files = body.getAll('media');
+    for (const file of files) {
+      uploads.push(await stageFile(path,method,file,p => onProgress(Math.round((uploads.length * 100 + p) / files.length))));
+    }
+    return api(path,{ method,body:{body:body.get('body'),keep:body.get('keep'),uploads},timeout:120000 });
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, '/api' + path);

@@ -1,0 +1,10 @@
+.git
+.env*
+.local-data
+Sprint 3 report evidence
+docs
+tests
+test-results
+playwright-report
+node_modules
+dist

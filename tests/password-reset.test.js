@@ -1,3 +1,4 @@
+import { otpMailer, verified } from './otp-helper.js';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -23,7 +24,7 @@ before(async () => {
   await connectDatabase(config.mongoUri); await User.init();
   app = makeApp({ resetMailer: async message => { messages.push(message); } });
 }, { timeout: 180000 });
-function makeApp(extra) { const result = createApp({ ...config, ...extra }); apps.push(result); return result; }
+function makeApp(extra) { const result = createApp({ ...config, otpMailer, ...extra }); apps.push(result); return result; }
 after(async () => {
   await Promise.all(apps.map(item => item.locals.sessionStore.close()));
   await mongoose.disconnect(); await mongo?.stop();
@@ -34,7 +35,60 @@ async function visitor(application = app) {
   return { agent, csrf: session.body.csrfToken };
 }
 const post = (visitor, path, body) => visitor.agent.post(`/api/auth/${path}`).set('X-CSRF-Token', visitor.csrf).send(body);
+test('registration is pending until a session-bound code is consumed, and login needs a fresh code', async () => {
+  let code;
+  const application = makeApp({ otpMailer: async message => { code = message.code; } });
+  const client = await visitor(application), other = await visitor(application);
+  const email = 'otp-flow@example.invalid', body = { email, password: oldPassword };
+  await post(client, 'register', body).expect(202);
+  assert.equal(await User.exists({ email }), null);
+  assert.equal((await client.agent.get('/api/auth/session')).body.user, null);
+  const verify = { email, purpose: 'register', code };
+  await post(other, 'verify-code', verify).expect(400);
+  await post(client, 'register', body).expect(429);
+  const registered = await post(client, 'verify-code', verify).expect(201);
+  client.csrf = registered.body.csrfToken;
+  await post(client, 'verify-code', verify).expect(400);
+  await post(other, 'login', body).expect(202);
+  assert.equal((await other.agent.get('/api/auth/session')).body.user, null);
+  const wrong = code === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i++) await post(other, 'verify-code', { email, purpose: 'login', code: wrong }).expect(400);
+  await post(other, 'verify-code', { email, purpose: 'login', code }).expect(400);
+});
 async function account(email) { return User.create({ email, passwordHash: await hashPassword(oldPassword) }); }
+test('starting another login clears the authenticated session until the new code is verified', async () => {
+  let code;
+  const application = makeApp({ otpMailer: async message => { code = message.code; } });
+  const client = await visitor(application);
+  const email = 'repeat-login@example.invalid', credentials = { email, password: oldPassword };
+  await account(email);
+  for (let i = 0; i < 2; i++) {
+    const pending = await post(client, 'login', credentials).expect(202);
+    client.csrf = pending.body.csrfToken;
+    assert.equal((await client.agent.get('/api/auth/session')).body.user, null);
+    await client.agent.get('/api/profiles/me').expect(401);
+    const verified = await post(client, 'verify-code', { email, purpose: 'login', code }).expect(200);
+    client.csrf = verified.body.csrfToken;
+    assert.equal(verified.body.user.email, email);
+  }
+});
+test('an existing account without a stored session version can resume the verification screen and sign in', async () => {
+  let code;
+  const application = makeApp({ otpMailer: async message => { code = message.code; } });
+  const email = 'legacy-login@example.invalid';
+  const user = await account(email);
+  await User.collection.updateOne({ _id: user._id }, { $unset: { sessionVersion: '' } });
+  const client = await visitor(application);
+  await post(client, 'login', { email, password: oldPassword }).expect(202);
+  const path = '/api/auth/pending-code?purpose=login';
+  assert.equal((await client.agent.get(path).expect(200)).body.pending.email, email);
+  assert.equal((await (await visitor(application)).agent.get(path)).body.pending, null);
+  await post(client, 'resend-code', { purpose: 'login' }).expect(429);
+  await mongoose.model('EmailChallenge').updateOne({ email }, { sentAt: new Date(Date.now() - 61000) });
+  await post(client, 'resend-code', { purpose: 'login' }).expect(202);
+  await post(client, 'verify-code', { email, code, purpose: 'login' }).expect(200);
+  assert.equal((await client.agent.get('/api/auth/session')).body.user.email, email);
+});
 async function resetLink(client, email) {
   const count = messages.length;
   await post(client, 'forgot-password', { email }).set('Host', 'attacker.example').expect(202);
@@ -68,7 +122,7 @@ test('SF-03: reset enforces policy/confirmation, consumes every token, revokes a
   const user = await account('reset@example.com');
   const first = await visitor(), second = await visitor(), client = await visitor();
   for (const session of [first, second]) {
-    const result = await post(session, 'login', { email: user.email, password: oldPassword }).expect(200);
+    const result = await verified(session.agent, session.csrf, 'login', { email: user.email, password: oldPassword });
     session.csrf = result.body.csrfToken;
   }
   const token = await resetLink(client, user.email), otherToken = await resetLink(client, user.email);
@@ -86,7 +140,7 @@ test('SF-03: reset enforces policy/confirmation, consumes every token, revokes a
   }
   assert.equal((await client.agent.get('/api/auth/session')).body.user, null);
   await post(client, 'login', { email: user.email, password: oldPassword }).expect(401);
-  await post(client, 'login', { email: user.email, password: newPassword }).expect(200);
+  await verified(client.agent, client.csrf, 'login', { email: user.email, password: newPassword });
   const stored = await User.findById(user.id).select('+passwordHash +resetTokens');
   assert.equal(stored.resetTokens.length, 0); assert.equal(stored.sessionVersion, 1);
   assert.ok(await verifyPassword(newPassword, stored.passwordHash));
@@ -175,5 +229,5 @@ test('SF-03 regression: recovery API and Gmail adapter complete a reset using a 
   await post(client, 'reset-password/validate', { token }).expect(200);
   await post(client, 'reset-password', { token, password: newPassword, confirmPassword: newPassword }).expect(200);
   await post(client, 'login', { email, password: oldPassword }).expect(401);
-  await post(client, 'login', { email, password: newPassword }).expect(200);
+  await verified(client.agent, client.csrf, 'login', { email, password: newPassword });
 });

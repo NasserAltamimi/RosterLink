@@ -11,6 +11,7 @@ export default function ProfileHero({ profile, sections, games, owner = false, a
       <IdentityMark className="avatar person-mark" name={profile.displayName} src={profile.profileImageUrl} alt={owner ? t("Your player avatar") : t("Player avatar")} />
       <div className="profile-hero-name"><p className="eyebrow">{t("Player profile")}</p><Heading dir="auto">{profile.displayName}</Heading>
         {details.length > 0 && <p className="muted small" dir="auto">{details.map((value, i) => <span key={i}>{i > 0 && ' · '}<bdi>{value}</bdi></span>)}</p>}
+        {profile.bio && <p className="preserve-lines" dir="auto">{profile.bio}</p>}
         {profile.openToOffers && <span className="badge offers">{t("Open to offers")}</span>}
       </div>
       <div className="profile-hero-actions">{actions}</div>
@@ -18,7 +19,7 @@ export default function ProfileHero({ profile, sections, games, owner = false, a
     {sections.length > 0 && <ul className="profile-game-links" aria-label={t("Game profiles")}>{sections.map(section => {
       const game = games.find(item => item._id === section.gameId);
       return <li key={section.gameId}><a href={'#game-' + section.gameId}>
-        <IdentityMark className="game-monogram" name={game?.name || 'Game'} src={game?.imageUrl} />
+
         <span><strong dir="auto">{game?.name || t("Game")}</strong>{section.details.rank && <small>{t("Self-reported ·")} <bdi>{section.details.rank}</bdi></small>}</span>
       </a></li>;
     })}</ul>}

@@ -1,12 +1,11 @@
 import { getLanguage, t } from './i18n.js';
 import { useState } from 'react';
+import { navigate } from './navigation.js';
 import { api } from './api.js';
 import { Field, Notice, PasswordField } from './components.jsx';
 import { ArrowUpRight } from 'lucide-react';
-import { useToast } from './Toasts.jsx';
 
-export default function Auth({ onAuthenticated, children, mode: initialMode, embedded = false }) {
-  const notify = useToast();
+export default function Auth({ children, mode: initialMode, embedded = false, onVerificationStarted }) {
   const mode = initialMode || (location.pathname === '/login' ? 'login' : 'register');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,12 +15,20 @@ export default function Auth({ onAuthenticated, children, mode: initialMode, emb
   async function submit(event) {
     event.preventDefault(); setError(null); setBusy(true);
     try {
-      const result = await api(`/auth/${mode}`, { method: 'POST', body: { email, password } });
-      // The account exists / the session is active once the API succeeds, even if loading the profile later fails.
-      notify(register ? 'Account created.' : 'Logged in successfully.');
-      await onAuthenticated(result.user, mode);
+      const challenge = await api(`/auth/${mode}`, { method: 'POST', body: { email, password }, timeout: 45000 });
+      onVerificationStarted?.();
+      navigate(`/${mode}/verify${location.search}`, { state: { pending: { email: challenge.email, resendAt: challenge.resendAt } } });
+    } catch (error) {
+      if (error.status === 429) {
+        const status = await api(`/auth/pending-code?purpose=${mode}`).catch(() => null);
+        if (status?.pending?.email === email.trim().toLowerCase()) {
+          onVerificationStarted?.();
+          navigate(`/${mode}/verify${location.search}`, { state: { pending: status.pending } });
+          return;
+        }
+      }
+      setError(error);
     }
-    catch (error) { setError(error); }
     finally { setBusy(false); }
   }
   const Heading = embedded ? 'h2' : 'h1';
@@ -42,7 +49,7 @@ export default function Auth({ onAuthenticated, children, mode: initialMode, emb
     </div>;
   if (embedded) return accountForm;
   return <div className="auth-layout">
-    <section className="auth-story"><div className="auth-copy"><p className="eyebrow">RosterLink</p><p className="auth-display">{getLanguage() === 'ar' ? <>انضم إلى <br />الفريق<span>.</span></> : <>Get on <br />the roster<span>.</span></>}</p><a href="/openings">{t("Explore openings") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a></div></section>
+    <section className="auth-story"><div className="auth-copy"><p className="eyebrow">RosterLink</p><p className="auth-display">{getLanguage() === 'ar' ? <>انضم إلى <br />الفريق<span>.</span></> : <>Get on <br />the roster<span>.</span></>}</p></div></section>
     <section className="auth-panel">{accountForm}</section>
   </div>;
 }

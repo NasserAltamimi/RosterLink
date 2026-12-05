@@ -1,3 +1,4 @@
+import { otpMailer, verified } from './otp-helper.js';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
@@ -46,7 +47,7 @@ before(async () => {
   await Promise.all([User.init(), PlayerProfile.init(), PlayerGame.init(), Game.init()]);
   await seedGames();
   game = await Game.findOne({ slug: 'rocket-league' });
-  app = createApp(config);
+  app = createApp({ ...config, otpMailer });
   image = await sharp({ create: { width: 120, height: 80, channels: 3, background: '#4b805a' } }).png().toBuffer();
 }, { timeout: 180000 });
 
@@ -68,7 +69,7 @@ async function visitor() {
 }
 async function register(email = newEmail()) {
   const user = await visitor();
-  const result = await user.agent.post('/api/auth/register').set('X-CSRF-Token', user.token).send({ email, password }).expect(201);
+  const result = await verified(user.agent, user.token, 'register', { email, password });
   return { ...user, token: result.body.csrfToken, email, id: result.body.user.id };
 }
 async function createProfile(user) {
@@ -87,11 +88,11 @@ test('Liquipedia request reservations enforce a shared rolling budget', async ()
 
 test('SF-06: unrelated edits preserve a valid legacy language string; unauthorized and oversized writes fail', async () => {
   // Separate limiter budgets keep this regression independent of the existing auth suite.
-  const application = createApp(config);
+  const application = createApp({ ...config, otpMailer });
   const signUp = async () => {
     const agent = request.agent(application);
     const session = await agent.get('/api/auth/session').expect(200);
-    const result = await agent.post('/api/auth/register').set('X-CSRF-Token', session.body.csrfToken).send({ email: newEmail(), password }).expect(201);
+    const result = await verified(agent, session.body.csrfToken, 'register', { email: newEmail(), password });
     return { agent, token: result.body.csrfToken };
   };
   try {
@@ -165,7 +166,7 @@ test('SF-02 / TF-04: invalid login, valid login, cookie flags, session rotation,
     const result = await user.agent.post('/api/auth/login').set('X-CSRF-Token', user.token).send({ email, password: 'wrong' }).expect(401);
     assert.equal(result.body.message, 'Email or password is incorrect.');
   }
-  const login = await user.agent.post('/api/auth/login').set('X-CSRF-Token', user.token).send({ email: user.email, password }).expect(200);
+  const login = await verified(user.agent, user.token, 'login', { email: user.email, password });
   const cookie = login.headers['set-cookie'][0];
   assert.match(cookie, /HttpOnly/i); assert.match(cookie, /SameSite=Lax/i);
   if (oldCookie) assert.notEqual(cookie, oldCookie[0]);
@@ -179,7 +180,7 @@ test('TF-04: anonymous access, missing CSRF, stale tokens and foreign origins ar
   const user = await visitor();
   await user.agent.post('/api/auth/register').send({ email: newEmail(), password }).expect(403);
   await user.agent.post('/api/auth/register').set('X-CSRF-Token', user.token).set('Origin', 'https://untrusted.example').send({ email: newEmail(), password }).expect(403);
-  const result = await user.agent.post('/api/auth/register').set('X-CSRF-Token', user.token).send({ email: newEmail(), password }).expect(201);
+  const result = await verified(user.agent, user.token, 'register', { email: newEmail(), password });
   assert.notEqual(result.body.csrfToken, user.token);
   await user.agent.post('/api/profiles').set('X-CSRF-Token', user.token).send(profileValues).expect(403);
 });
@@ -196,7 +197,7 @@ test('SF-04 / TF-03: create/read/edit profile and restore it after a new login',
   assert.ok(!JSON.stringify(result.body).includes(user.email));
   await user.agent.post('/api/auth/logout').set('X-CSRF-Token', user.token).expect(204);
   const fresh = await visitor();
-  await fresh.agent.post('/api/auth/login').set('X-CSRF-Token', fresh.token).send({ email: user.email, password }).expect(200);
+  await verified(fresh.agent, fresh.token, 'login', { email: user.email, password });
   assert.equal((await fresh.agent.get('/api/profiles/me')).body.profile.bio, updated.bio);
 });
 
@@ -400,7 +401,7 @@ const allHidden = Object.fromEntries(publicFieldKeys.map(key => [key, false]));
 const tournament = { name: 'Regional Cup', edition: '2026', placement: 'Top 8' };
 // Each SF-08 test gets its own app, so its sign-ups have their own auth rate-limit budget (as in the SF-06 test).
 async function sf08Test(run) {
-  const application = createApp(config);
+  const application = createApp({ ...config, otpMailer });
   const visit = async () => {
     const agent = request.agent(application);
     const result = await agent.get('/api/auth/session').expect(200);
@@ -408,7 +409,7 @@ async function sf08Test(run) {
   };
   const signUp = async () => {
     const user = await visit(), email = newEmail();
-    const result = await user.agent.post('/api/auth/register').set('X-CSRF-Token', user.token).send({ email, password }).expect(201);
+    const result = await verified(user.agent, user.token, 'register', { email, password });
     return { ...user, token: result.body.csrfToken, email, id: result.body.user.id };
   };
   try { await run({ application, visit, signUp }); } finally { await application.locals.sessionStore.close(); }
@@ -446,7 +447,7 @@ test('SF-08: the owner updates settings partially, sees every field, and setting
   assert.equal(await PlayerProfile.countDocuments({ _id: profile.id, openToOffers: true }), 1);
   await user.agent.post('/api/auth/logout').set('X-CSRF-Token', user.token).expect(204);
   const fresh = await visit();
-  await fresh.agent.post('/api/auth/login').set('X-CSRF-Token', fresh.token).send({ email: user.email, password }).expect(200);
+  await verified(fresh.agent, fresh.token, 'login', { email: user.email, password });
   const me = (await fresh.agent.get('/api/profiles/me').expect(200)).body.profile;
   assert.equal(me.openToOffers, true);
   assert.deepEqual(me.publicFields, { ...defaultPublicFields, bio: false, rank: false });
@@ -513,7 +514,7 @@ test('TF-03 / SF-02 / SF-04–07: account, session, profile, game and both image
   for (const kind of ['profile', 'header']) await user.agent.post(`${path}/images/${kind}`).set('X-CSRF-Token', user.token).attach('image', image, { filename: 'persist.png', contentType: 'image/png' }).expect(200);
   // Capture an actual authenticated cookie from a login, then rebuild the app and restart mongod.
   const fresh = await visitor();
-  const login = await fresh.agent.post('/api/auth/login').set('X-CSRF-Token', fresh.token).send({ email: user.email, password }).expect(200);
+  const login = await verified(fresh.agent, fresh.token, 'login', { email: user.email, password });
   const cookie = login.headers['set-cookie'][0].split(';')[0];
   await request(app).get('/api/profiles/me').set('Cookie', cookie).expect(200);
   const signedValue = decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1));
@@ -533,7 +534,7 @@ test('TF-03 / SF-02 / SF-04–07: account, session, profile, game and both image
   const persistedSession = await mongoose.connection.db.collection('sessions').findOne({ _id: sessionId });
   assert.ok(persistedSession, 'The specific login session must survive restart');
   assert.ok(persistedSession.expires > new Date(), 'The specific login session must remain unexpired');
-  app = createApp(config);
+  app = createApp({ ...config, otpMailer });
   const restoredSession = await new Promise((resolve, reject) => app.locals.sessionStore.get(sessionId, (error, value) => error ? reject(error) : resolve(value)));
   assert.ok(restoredSession, 'The authenticated session must be readable after restart');
   assert.equal(restoredSession.userId, user.id);

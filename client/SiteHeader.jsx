@@ -58,7 +58,7 @@ export default function SiteHeader({ user, current, routeKey, logout, loggingOut
     <div className="header-inner"><Brand />
       <button ref={menuButton} className="button secondary mobile-toggle" aria-label={mobileOpen ? t("Close menu") : t("Menu")} aria-expanded={mobileOpen} aria-controls="site-navigation" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}<span>{mobileOpen ? t("Close menu") : t("Menu")}</span></button>
       <nav id="site-navigation" className={`site-navigation ${mobileOpen ? 'is-open' : ''}`} aria-label={t("Main navigation")}>
-        {(user ? destinations : destinations.slice(-3)).map(([key, href, label, Icon]) => <Fragment key={key}>
+        {(user ? destinations : []).map(([key, href, label, Icon]) => <Fragment key={key}>
           {user && (key === 'workspace' || key === 'feed') && <span className="nav-group-label">{key === 'workspace' ? t("Your workspace") : t("Discover")}</span>}
           <a href={href} data-destination={key} aria-current={current === key ? 'page' : undefined}><Icon size={18} aria-hidden="true" />{t(label)}</a>
         </Fragment>)}

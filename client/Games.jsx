@@ -1,3 +1,4 @@
+import RegionField from './RegionField.jsx';
 import { isolate, number, t } from './i18n.js';
 import { useRef, useState } from 'react';
 import { api } from './api.js';
@@ -5,14 +6,9 @@ import { Field, Notice, Submit } from './components.jsx';
 import Experience, { LegacyDetails } from './Experience.jsx';
 import LanguagePicker from './LanguagePicker.jsx';
 import { useToast } from './Toasts.jsx';
-import { gameFields, sharedDetails, playRegions } from '../shared/game-form.js';
+import { gameFields, sharedDetails } from '../shared/game-form.js';
 import { formatGameLanguageText, fromLanguageSelection, gameLanguageLimits, parseLanguageText, toLanguageSelection, validateLanguageSelection } from '../shared/languages.js';
 import { ArrowDown } from 'lucide-react';
-
-function GameIcon({ game }) {
-  const [failed, setFailed] = useState(false);
-  return game.imageUrl && !failed ? <img className="game-icon" src={game.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : null;
-}
 
 function GameForm({ game, profile, section, onSaved, onRemoved }) {
   const notify = useToast();
@@ -21,9 +17,6 @@ function GameForm({ game, profile, section, onSaved, onRemoved }) {
   const [languages, setLanguages] = useState(() => toLanguageSelection(parseLanguageText(values.language)));
   const originalLanguage = section?.sharedDetails?.language || section?.details?.language || '';
   const languageInput = useRef(null);
-  const originalRegion = section?.sharedDetails?.server || section?.details?.server || '';
-  const [regionChoice, setRegionChoice] = useState(playRegions.includes(originalRegion) && originalRegion !== 'Other' ? originalRegion : originalRegion ? 'Other' : '');
-  const [customRegion, setCustomRegion] = useState(playRegions.includes(originalRegion) && originalRegion !== 'Other' ? '' : originalRegion);
   const [experience, setExperience] = useState((section?.experience || []).map(({ name, edition, stage, placement, tournament, competition, liquipedia, result }) => ({ name, edition, stage, placement, tournament, competition, liquipedia, result })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -33,7 +26,7 @@ function GameForm({ game, profile, section, onSaved, onRemoved }) {
     if (field.key !== 'rank' || !game.rankOptions?.length) return field;
     const options = [...game.rankOptions];
     if (savedRank && !options.includes(savedRank)) options.push(savedRank);
-    return { ...field, type: 'select', options, help: <a href={game.rankSource}>{t("Publisher rank guide")}</a> };
+    return { ...field, type: 'select', options, help: <a href={game.rankSource}>{game.rankSource.startsWith('https://liquipedia.net/') ? t("Liquipedia rank guide") : t("Publisher rank guide")}</a> };
   });
   function change(key, value) {
     setValues(previous => ({ ...previous, [key]: value }));
@@ -64,13 +57,9 @@ function GameForm({ game, profile, section, onSaved, onRemoved }) {
     <form onSubmit={submit}>
       <Notice error={error} />
       <div className="form-grid">
-        {fields.map(field => field.key === 'language' ? <LanguagePicker key={field.key} label={t(field.label)} selection={languages} onChange={setLanguages} disabled={busy} focusRef={languageInput} customMaxLength={field.maxLength} help={typeof field.help === 'string' ? t(field.help) : field.help} error={error?.fields?.['details.language']} /> : <Field key={field.key} label={t(field.label)} as={field.type === 'select' ? 'select' : field.key === 'availability' ? 'textarea' : 'input'} rows={field.key === 'availability' ? 2 : undefined} required={field.required} maxLength={field.maxLength} disabled={busy} value={field.key === 'server' ? regionChoice : values[field.key] || ''} onChange={e => {
-          if (field.key === 'server') { setRegionChoice(e.target.value); change('server', e.target.value === 'Other' ? customRegion : e.target.value); }
-          else change(field.key, e.target.value);
-        }} help={typeof field.help === 'string' ? t(field.help) : field.help} error={error?.fields?.[`details.${field.key}`]} dir="auto">
+        {fields.map(field => field.key === 'server' ? <RegionField key={field.key} label={t(field.label)} value={values.server || ''} onChange={value => change('server', value)} required disabled={busy} maxLength={80} error={error?.fields?.['details.server']} /> : field.key === 'language' ? <LanguagePicker key={field.key} label={t(field.label)} selection={languages} onChange={setLanguages} disabled={busy} focusRef={languageInput} customMaxLength={field.maxLength} help={typeof field.help === 'string' ? t(field.help) : field.help} error={error?.fields?.['details.language']} /> : <Field key={field.key} label={t(field.label)} as={field.type === 'select' ? 'select' : field.key === 'availability' ? 'textarea' : 'input'} rows={field.key === 'availability' ? 2 : undefined} required={field.required} maxLength={field.maxLength} disabled={busy} value={values[field.key] || ''} onChange={event => change(field.key, event.target.value)} help={typeof field.help === 'string' ? t(field.help) : field.help} error={error?.fields?.[`details.${field.key}`]} dir="auto">
           {field.type === 'select' ? <><option value="">{field.key === 'rank' ? t("Choose a rank or leave blank") : t(field.key === 'platform' ? 'Select platform' : 'Select play region')}</option>{field.options.map(option => <option key={option} value={option}>{field.key === 'rank' ? option : t(option)}</option>)}</> : undefined}
         </Field>)}
-        {regionChoice === 'Other' && <Field label={t("Custom play region")} required maxLength={80} disabled={busy} value={customRegion} onChange={e => { setCustomRegion(e.target.value); change('server', e.target.value); }} dir="auto" />}
       </div>
       <Experience game={game} entries={experience} onChange={setExperience} errors={error?.fields} disabled={busy} />
       <div className="form-actions">{section ? <a className="text-button" href="/profile">{t("View my profile")}</a> : <span className="muted small">{t("Saved to your player profile.")}</span>}<Submit busy={busy}>{section ? t("Save game section") : t("Add game section")}</Submit></div>
@@ -87,13 +76,14 @@ export default function Games({ requestedGame, profile, games, sections, onSaved
   const section = sections.find(section => section.gameId === selected);
   const savedGames = new Set(sections.map(item => item.gameId));
   const visibleGames = games.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => Number(savedGames.has(b._id)) - Number(savedGames.has(a._id)) || a.name.localeCompare(b.name));
+    .sort((a, b) => Number(Boolean(b.rankOptions?.length)) - Number(Boolean(a.rankOptions?.length))
+      || Number(savedGames.has(b._id)) - Number(savedGames.has(a._id)) || a.name.localeCompare(b.name));
   return <div className="game-editor-layout">
     <section className="card game-picker"><div><h2>{t("Your game profiles")}</h2><p className="muted small">{t("Select a game to manage your rank and experience.")}</p></div>
       {games.length > 0 && <Field label={t("Find a game")} type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t("Search games")} />}
       {games.length ? <fieldset className="supported-games"><legend>{query ? t("Matching games") : t("Supported games")} <span className="muted">({number(visibleGames.length)})</span></legend><div className="game-options">{visibleGames.map(game => <label className={`game-option${selected === game._id ? ' selected' : ''}`} key={game._id}>
         <input type="radio" name="supported-game" value={game._id} checked={selected === game._id} onChange={() => setSelected(game._id)} />
-        <GameIcon game={game} /><span>{game.name}</span>{savedGames.has(game._id) && <span className="badge">{t("Added")}</span>}
+        <span>{game.name}</span>{savedGames.has(game._id) && <span className="badge">{t("Added")}</span>}
       </label>)}</div>{visibleGames.length === 0 && <p className="muted small" role="status">{t("No game matches your search.")}</p>}</fieldset> : <Notice error="The game catalog is empty. Ask the project maintainer to sync the game catalog." />}
       {game && <a className="text-button game-editor-jump" href="#game-details">{t('Go to {game} details', { game: isolate(game.name) })} <ArrowDown size={15} aria-hidden="true" /></a>}
     </section>

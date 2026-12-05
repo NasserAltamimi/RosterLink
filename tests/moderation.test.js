@@ -1,3 +1,4 @@
+import { otpMailer, verified } from './otp-helper.js';
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -36,7 +37,7 @@ before(async () => {
     details: { platform: 'PC' }, experience: [{ name: 'Community Cup', edition: '2026', placement: 'First' }] });
   post = await Post.create({ authorKind: 'player', authorId: profile._id, body: 'Test community post' });
   await ModerationReport.init();
-  app = createApp({ mongoUri, sessionSecret: 'test-secret-'.repeat(4), uploadDir: directory, origin: 'http://localhost', moderatorIds: [mod.id] });
+  app = createApp({ otpMailer, mongoUri, sessionSecret: 'test-secret-'.repeat(4), uploadDir: directory, origin: 'http://localhost', moderatorIds: [mod.id] });
 });
 
 after(async () => {
@@ -53,8 +54,7 @@ beforeEach(async () => {
 async function login(account) {
   const agent = request.agent(app);
   const session = await agent.get('/api/auth/session').expect(200);
-  const { body } = await agent.post('/api/auth/login').set('X-CSRF-Token', session.body.csrfToken)
-    .send({ email: account.email, password }).expect(200);
+  const { body } = await verified(agent, session.body.csrfToken, 'login', { email: account.email, password });
   return { agent, user: body.user, token: body.csrfToken };
 }
 

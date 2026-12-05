@@ -265,7 +265,6 @@ p { line-height: 1.55; }
 .game-picker .field { margin-block: 16px 12px; }
 .game-picker .game-options { grid-template-columns: minmax(0, 1fr); max-height: 420px; overflow: auto; padding: 3px; gap: 6px; }
 .game-picker .game-option { padding: 8px; gap: 6px; }
-.game-picker .game-option .game-icon { width: 20px; height: 20px; }
 .game-picker .game-option .badge { padding: 3px 5px; }
 .supported-games { min-inline-size: 0; }
 .profile-dashboard { display: grid; grid-template-columns: minmax(255px, .9fr) minmax(0, 1.45fr); gap: 20px; align-items: start; }
@@ -369,7 +368,6 @@ p { line-height: 1.55; }
   .game-editor-layout .game-picker, .settings-index { position: static; }
   .game-editor-layout .game-picker { margin-block-end: 0; }
   .game-picker .game-options { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 190px; }
-  .game-picker .game-option .game-icon { display: none; }
   .settings-index { flex-direction: row; flex-wrap: wrap; }
   .settings-index a { padding: 8px; }
   .application-detail-layout { grid-template-columns: minmax(0, 1fr); }
@@ -530,3 +528,23 @@ html[lang=ar] .landing-copy h1 { font-size: clamp(3.1rem, 7.4vw, 7rem); }
 @media (max-width: 380px) {
   .site-header-workspace .brand > bdi { display: none; }
 }
+
+.profile-record { max-inline-size: 56rem; margin: 1.5rem auto; }
+.profile-hero-name .preserve-lines, .brand-hero-identity .preserve-lines { max-inline-size: 65ch; overflow-wrap: anywhere; }
+.team-profile-content, .opening-schedule-options { margin-block: 1.5rem; }
+.opening-schedule-options summary { cursor: pointer; padding-block: .75rem; font-weight: 650; }
+.opening-editor .editor-card { max-inline-size: 56rem; }
+.opening-editor .field:has(textarea) { grid-column: 1 / -1; }
+.application-detail-layout.composing-tryout { display: block; max-inline-size: 52rem; margin-inline: auto; }
+.composing-tryout .application-answers { margin-block-start: 1.5rem; }
+.composing-tryout .application-sidebar { position: static; }
+.composing-tryout textarea { min-block-size: 6rem; }
+.otp-page { min-height: 100svh; display: grid; grid-template-rows: auto 1fr; justify-items: center; padding: clamp(24px, 5vh, 48px) 20px; }
+.otp-panel { align-self: center; width: min(100%, 25rem); display: grid; gap: 1rem; text-align: center; }
+.otp-panel h1, .otp-panel p { margin: 0; }
+.otp-panel form { display: grid; gap: 1rem; }
+.otp-panel input { text-align: center; letter-spacing: .35em; font-size: 1.5rem; }
+.otp-panel .text-button { justify-self: center; }
+.otp-panel .button { justify-content: center; }
+.otp-panel bdi { overflow-wrap: anywhere; }
+.otp-panel button:disabled { opacity: .55; }

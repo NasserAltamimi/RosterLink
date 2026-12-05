@@ -1,7 +1,6 @@
 import { Game } from './model.js';
 import { gameFields } from '../../../shared/game-form.js';
 
-// Liquipedia Hub's Main list, plus Chess and PUBG Mobile from the API coverage page.
 // Keep legacy RosterLink slugs and PandaScore IDs so existing references still resolve.
 export const liquipediaGames = [
   ['rocket-league', 'Rocket League', 'rocketleague', 22],
@@ -37,11 +36,35 @@ export const liquipediaGames = [
   ['the-finals', 'The Finals', 'thefinals'],
   ['warcraft', 'Warcraft', 'warcraft'],
   ['world-of-warcraft', 'World of Warcraft', 'worldofwarcraft'],
+  ['marvel-rivals', 'Marvel Rivals', 'marvelrivals'],
+  ['world-of-tanks', 'World of Tanks', 'worldoftanks'],
+  ['trackmania', 'Trackmania', 'trackmania'],
+  ['splatoon', 'Splatoon', 'splatoon'],
+  ['brawlhalla', 'Brawlhalla', 'brawlhalla'],
+  ['geoguessr', 'GeoGuessr', 'geoguessr'],
+  ['clash-royale', 'Clash Royale', 'clashroyale'],
+  ['crossfire', 'CrossFire', 'crossfire'],
+  ['team-fortress', 'Team Fortress', 'teamfortress'],
+  ['pokemon', 'Pokémon', 'pokemon'],
+  ['free-fire', 'Free Fire', 'freefire'],
+  ['halo', 'Halo', 'halo'],
+  ['rocket-league-sideswipe', 'Rocket League Sideswipe', 'sideswipe'],
+  ['naraka', 'NARAKA: BLADEPOINT', 'naraka'],
+  ['stormgate', 'Stormgate', 'stormgate'],
+  ['tetris', 'Tetris', 'tetris'],
+  ['omega-strikers', 'Omega Strikers', 'omegastrikers'],
+  ['clash-of-clans', 'Clash of Clans', 'clashofclans'],
+  ['osu', 'osu!', 'osu'],
+  ['goals', 'GOALS', 'goals'],
+  ['deadlock', 'Deadlock', 'deadlock'],
+  ['war-thunder', 'War Thunder', 'warthunder'],
+  ['tarkov-arena', 'Escape from Tarkov: Arena', 'tarkovarena'],
+  ['wildcard', 'Wildcard', 'wildcard'],
 ];
 
-export async function syncLiquipediaGames() {
+export async function syncLiquipediaGames(entries = liquipediaGames) {
   const added = [];
-  for (const [slug, name, wiki, providerId] of liquipediaGames) {
+  for (const [slug, name, wiki, providerId] of entries) {
     const aliases = [{ liquipediaWiki: wiki }, { slug }];
     if (providerId) aliases.push({ providerId });
     const existing = await Game.find({ $or: aliases }).select('_id').limit(2).lean();

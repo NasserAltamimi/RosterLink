@@ -185,7 +185,6 @@ p { line-height: 1.65; }
 .game-option:focus-within { outline: 2px solid #617457; outline-offset: 2px; }
 .game-option input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: #153e34; }
 .game-option .badge { margin-inline-start: auto; font-size: .6rem; }
-.game-icon { width: 28px; height: 28px; object-fit: contain; flex-shrink: 0; }
 .experience-editor { border: 0; border-block-start: 1px solid var(--border); padding: 20px 0 0; margin: 24px 0 0; min-width: 0; }
 .experience-editor legend { font-weight: 600; padding-inline-end: 10px; }
 .experience-editor > .field { margin-block: 18px; }

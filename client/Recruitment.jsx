@@ -8,6 +8,7 @@ import { navigate } from './navigation.js';
 import { useToast } from './Toasts.jsx';
 import { platforms } from '../shared/game-form.js';
 import { describeFilters, filterLabels } from '../shared/opening-filters.js';
+import RegionField from './RegionField.jsx';
 import SchedulePicker from './SchedulePicker.jsx';
 import { OpeningApplication } from './Applications.jsx';
 import IdentityMark from './IdentityMark.jsx';
@@ -20,14 +21,14 @@ import { displayDate, displayRegion, displaySchedule, featuredGames, quantity } 
 
 const orgFields = [['name', 'Organization name', 100], ['description', 'About the organization', 2000, 'textarea'], ['region', 'Organization region', 100], ['website', 'Website (optional)', 500, 'url']];
 const teamFields = [['name', 'Team name', 100], ['description', 'About the team', 2000, 'textarea']];
-const openingFields = [['role', 'Role', 100], ['requirements', 'Game-specific requirements', 2000, 'textarea'], ['rank', 'Minimum rank / context (optional)', 100], ['region', 'Region', 100], ['language', 'Language', 100], ['timezone', 'Schedule timezone', 100], ['deadline', 'Deadline', null, 'datetime-local']];
+const openingFields = [['role', 'Role', 100], ['requirements', 'Game-specific requirements', 2000, 'textarea'], ['rank', 'Minimum rank / context (optional)', 100], ['region', 'Region', 100], ['language', 'Language', 100], ['deadline', 'Deadline', null, 'datetime-local']];
 const deadlineLocal = value => { if (!value) return ''; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const isOpen = opening => opening.status === 'active' && !opening.expired;
 
-function BrandHero({ title, brand, logo, kicker, subtitle, children }) {
+function BrandHero({ title, brand, logo, kicker, subtitle, bio, children }) {
   return <section className="recruiting-hero brand-hero"><div className="brand-hero-identity">
     <IdentityMark className="org-mark hero-mark" name={brand || title} src={logo} />
-    <div><p className="eyebrow">{kicker}</p><h1 dir="auto">{title}</h1>{subtitle && <p dir="auto">{subtitle}</p>}</div>
+    <div><p className="eyebrow">{kicker}</p><h1 dir="auto">{title}</h1>{subtitle && <p dir="auto">{subtitle}</p>}{bio && <p className="preserve-lines" dir="auto">{bio}</p>}</div>
   </div>{children && <div className="recruiting-hero-actions">{children}</div>}</section>;
 }
 
@@ -58,14 +59,14 @@ function Editor({ title, fields, initial = {}, extra, path, method = 'POST', onS
     event.preventDefault(); setBusy(true); setError(null);
     try {
       const { schedule: legacySchedule, scheduleSlots: previousSlots, ...body } = { ...values, ...extra };
-      if (opening) { body.deadline = new Date(values.deadline).toISOString(); body.scheduleSlots = scheduleSlots; }
+      if (opening) { body.deadline = new Date(values.deadline).toISOString(); if (scheduleSlots.length) body.scheduleSlots = scheduleSlots; else body.flexibleSchedule = true; }
       const result = await api(path, { method, body }); notify('Changes saved.'); onSaved(result);
     } catch (error) { setError(error); } finally { setBusy(false); }
   }
   return <form className="card form-card editor-card" onSubmit={submit} aria-busy={busy}><div className="section-heading"><h2>{title}</h2></div><Notice error={error} /><fieldset disabled={busy} className="recruitment-fieldset">{children}
     {opening && <Field label={t("Platform")} as="select" value={values.platform} onChange={event => change('platform', event.target.value)} error={error?.fields?.platform} required><option value="">{t("Choose platform")}</option>{platforms.map(platform => <option key={platform} value={platform}>{t(platform)}</option>)}</Field>}
-    <div className="form-grid">{fields.map(([key, label, maxLength, type]) => <Field key={key} label={t(label)} as={type === 'textarea' ? 'textarea' : 'input'} type={type === 'textarea' ? undefined : type || 'text'} maxLength={maxLength || undefined} dir={type === 'url' || key === 'timezone' ? 'ltr' : type === 'datetime-local' ? undefined : 'auto'} value={values[key] ?? ''} required={!['website', 'rank'].includes(key)} onChange={event => change(key, event.target.value)} error={error?.fields?.[key]} help={key === 'deadline' ? t("Enter your local date and time. Saved as an exact UTC instant.") : key === 'schedule' ? t("Include days and times; the timezone below applies.") : key === 'timezone' ? t("IANA timezone, e.g. Asia/Riyadh.") : undefined} />)}</div>
-    {opening && <SchedulePicker value={scheduleSlots} onChange={setScheduleSlots} errors={error?.fields} legacy={initial.schedule} />}
+    <div className="form-grid">{fields.map(([key, label, maxLength, type]) => key === 'region' ? <RegionField key={key} label={t(label)} required maxLength={maxLength} value={values.region} onChange={value => change(key, value)} error={error?.fields?.region} /> : <Field key={key} label={t(label)} as={type === 'textarea' ? 'textarea' : 'input'} type={type === 'textarea' ? undefined : type || 'text'} maxLength={maxLength || undefined} dir={type === 'url' ? 'ltr' : type === 'datetime-local' ? undefined : 'auto'} value={values[key] ?? ''} required={!['website', 'rank'].includes(key)} onChange={event => change(key, event.target.value)} error={error?.fields?.[key]} help={key === 'deadline' ? t("Enter your local date and time. Saved as an exact UTC instant.") : undefined} />)}</div>
+    {opening && <details className="opening-schedule-options" open={initial.scheduleSlots?.length ? true : undefined}><summary>{t('Playing schedule (optional)')}</summary><SchedulePicker value={scheduleSlots} onChange={setScheduleSlots} errors={error?.fields} legacy={initial.schedule} /></details>}
     <div className="form-actions"><Submit busy={busy}>{button}</Submit></div></fieldset></form>;
 }
 
@@ -81,7 +82,7 @@ function OpeningCard({ opening, compact = false, showTeam = true }) {
       <p className="muted" dir="auto"><a href={`/organizations/${opening.organizationId}`}>{opening.organizationName}</a> / <a href={`/teams/${opening.team}`}>{opening.teamName}</a></p></div>
     <div className="opening-listing-detail"><p><span className="badge" dir="auto">{opening.region}</span> <span className="badge" dir="auto">{t(opening.platform)}</span></p>
       {opening.rank && <p className="muted small">{t("Rank") + ' '}<bdi>{opening.rank}</bdi></p>}
-      <p className="muted small" dir="auto">{opening.language}<span className="opening-schedule-preview"> · {displaySchedule(opening)} (<bdi>{opening.timezone}</bdi>)</span></p>
+      <p className="muted small" dir="auto">{opening.language}<span className="opening-schedule-preview"> · {displaySchedule(opening)} {opening.schedule !== 'Flexible' && <> (<bdi>{opening.timezone}</bdi>)</>}</span></p>
       <p className="muted small">{t("Closes") + ' '}<time dateTime={opening.deadline}>{displayDate(opening.deadline, undefined, false)}</time></p>
     </div>
     <a className="button secondary compact" href={`/openings/${opening.id}`} aria-label={t('View opening for {role}', { role: isolate(opening.role) })}>{t("View opening") + ' '}<ArrowRight size={15} aria-hidden="true" /></a>
@@ -117,7 +118,8 @@ function Browse({ search }) {
           <div className="form-grid"><Field label={t("Game")} as="select" value={filters.game} onChange={event => setFilters({ ...filters, game: event.target.value })}>
             <option value="">{t("All games")}</option>{catalog.data?.games.map(game => <option value={game._id} key={game._id}>{game.name}</option>)}
           </Field>
-          {Object.entries({ role: 'e.g. Support', region: 'e.g. Middle East', language: 'e.g. Arabic' }).map(([key, placeholder]) => <Field key={key} label={t(filterLabels[key])} placeholder={t(placeholder)} dir="auto" maxLength={100} value={filters[key]} onChange={event => setFilters({ ...filters, [key]: event.target.value })} />)}</div>
+          <RegionField label={t("Region")} value={filters.region} onChange={region => setFilters({ ...filters, region })} />
+          {Object.entries({ role: 'e.g. Support', language: 'e.g. Arabic' }).map(([key, placeholder]) => <Field key={key} label={t(filterLabels[key])} placeholder={t(placeholder)} dir="auto" maxLength={100} value={filters[key]} onChange={event => setFilters({ ...filters, [key]: event.target.value })} />)}</div>
           <div className="heading-actions"><button className="button primary">{t("Apply filters")}</button><button className="button secondary" type="button" disabled={!describeFilters(filters) && !appliedText} onClick={() => { setFilters({ game: '', role: '', region: '', language: '' }); navigate('/openings'); }}>{t("Clear filters")}</button></div>
         </ResourceState></div>
       </form>
@@ -148,7 +150,7 @@ function PublicPage({ kind, id, user }) {
         </dl>
         <div className="application-layout opening-layout">
           <section className="card form-card"><h2>{t("Opening details")}</h2><h3>{t('Requirements for {game}', { game: isolate(opening.gameName) })}</h3><p className="preserve-lines" dir="auto">{opening.requirements}</p>
-            <dl className="game-details"><div><dt>{t("Schedule")}</dt><dd>{displaySchedule(opening)} (<bdi>{opening.timezone}</bdi>)</dd></div><div><dt>{t("Deadline (your local time)")}</dt><dd><time dateTime={opening.deadline}>{displayDate(opening.deadline)}</time></dd></div></dl>
+            <dl className="game-details"><div><dt>{t("Schedule")}</dt><dd>{displaySchedule(opening)} {opening.schedule !== 'Flexible' && <> (<bdi>{opening.timezone}</bdi>)</>}</dd></div><div><dt>{t("Deadline (your local time)")}</dt><dd><time dateTime={opening.deadline}>{displayDate(opening.deadline)}</time></dd></div></dl>
             <CopyLink path={`/openings/${opening.id}`} />
           </section>
           <div className="recruitment-list" id="opening-application">{state !== 'Active' && <section className="card form-card"><h2>{t("Applications closed")}</h2><p className="muted">{t("You can still browse other active openings.")}</p><a href="/openings">{t("Browse openings")}</a></section>}<OpeningApplication opening={opening} user={user} refresh={result.reload} /></div>
@@ -158,10 +160,10 @@ function PublicPage({ kind, id, user }) {
     if (kind === 'teams') {
       const { team, openings } = result.data;
       return <><Breadcrumbs items={[[null, t('Organizations')], [`/organizations/${team.organization}`, team.organizationName], [null, team.name]]} />
-        <BrandHero title={team.name} brand={team.organizationName} logo={team.organizationLogoUrl} kicker={team.gameName} subtitle={team.organizationName}>{openings.length > 0 && <a className="button primary" href="#team-openings">{quantity(openings.length, 'open role')} <ArrowRight size={16} aria-hidden="true" /></a>}<a className="button secondary" href={`/organizations/${team.organization}`}>{t("Organization page") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a><a className="button secondary" href="#posts">{t("Posts")}</a></BrandHero>
+        <BrandHero bio={team.description} title={team.name} brand={team.organizationName} logo={team.organizationLogoUrl} kicker={team.gameName} subtitle={team.organizationName}>{openings.length > 0 && <a className="button primary" href="#team-openings">{quantity(openings.length, 'open role')} <ArrowRight size={16} aria-hidden="true" /></a>}<a className="button secondary" href={`/organizations/${team.organization}`}>{t("Organization page") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a><a className="button secondary" href="#posts">{t("Posts")}</a></BrandHero>
         <Connections kind="team" id={team.id} name={team.name} user={user} />
-        <div className="team-management-layout">
-          <aside className="card form-card"><h2>{t("About the team")}</h2><p className="preserve-lines muted" dir="auto">{team.description}</p><CopyLink path={`/teams/${team.id}`} /></aside>
+        <div className="team-profile-content">
+          <CopyLink path={`/teams/${team.id}`} />
           <section id="team-openings"><h2>{t("Active team openings")}</h2>{openings.length ? <div className="recruitment-list">{openings.map(opening => <OpeningCard key={opening.id} opening={opening} compact showTeam={false} />)}</div> : <div className="card empty-state"><h3>{t("No active openings for this team.")}</h3><p className="muted">{t("Explore opportunities from other teams.")}</p><a className="button secondary" href="/openings">{t("Browse openings")}</a></div>}</section>
         </div>
         <Posts key={user?.id || 'guest'} kind="team" id={team.id} signedIn={Boolean(user)} />
@@ -169,14 +171,14 @@ function PublicPage({ kind, id, user }) {
     }
     const { organization, teams, openings = [] } = result.data;
     return <div className="public-organization">
-      <BrandHero title={organization.name} logo={organization.logoUrl} kicker={t("Esports organization")} subtitle={displayRegion(organization.region)}>
+      <BrandHero bio={organization.description} title={organization.name} logo={organization.logoUrl} kicker={t("Esports organization")} subtitle={displayRegion(organization.region)}>
         {openings.length > 0 && <a className="button primary" href="#organization-openings">{quantity(openings.length, 'open role')} <ArrowRight size={16} aria-hidden="true" /></a>}
         <CopyLink path={`/organizations/${organization.id}`} />
         {user && <ReportAction kind="organization" subject={organization.id} />}
         <a className="button secondary" href="#posts">{t("Posts")}</a>
       </BrandHero>
       <Connections kind="organization" id={organization.id} name={organization.name} user={user} />
-      <section className="card form-card organization-context"><div><h2>{t("About the organization")}</h2><p className="preserve-lines muted" dir="auto">{organization.description}</p></div>{organization.website && <a className="text-button" href={organization.website} rel="noreferrer">{t("Organization website") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a>}</section>
+      <section className="card form-card organization-context">{organization.website && <a className="text-button" href={organization.website} rel="noreferrer">{t("Organization website") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a>}</section>
       <div className="organization-public-layout">
         <section aria-labelledby="organization-teams-title"><h2 id="organization-teams-title">{t("Teams") + ' '}<span className="muted small">{teams.length}</span></h2>{teams.length ? <div className="recruitment-list">{teams.map(team => <TeamSummary key={team.id} team={team} openings={openings} />)}</div> : <div className="card empty-state"><p>{t("No teams published yet.")}</p></div>}</section>
         <section id="organization-openings" aria-labelledby="organization-openings-title"><h2 id="organization-openings-title">{t("Recruitment openings") + ' '}<span className="muted small">{openings.length}</span></h2>{openings.length ? <div className="recruitment-list">{openings.map(opening => <OpeningCard key={opening.id} opening={opening} compact />)}</div> : <div className="card empty-state"><h3>{t("No open roles right now")}</h3><a className="button secondary" href="/openings">{t("Browse other openings")}</a></div>}</section>
@@ -218,7 +220,7 @@ function OpeningManager({ team, openings, reload }) {
     catch (error) { setError(error); } finally { setBusy(false); }
   }
   return <section className="managed-openings"><div className="section-heading"><div><h2>{t('Openings · {team}', { team: isolate(team.name) })}</h2><p className="muted small manager-queue-summary">{quantity(openings.filter(isOpen).length, 'open role')}{pending > 0 && <> · {quantity(pending, 'new applicant')}</>}</p></div>{!editing && <button className="button primary" onClick={() => setEditing({})}><Plus size={17} aria-hidden="true" />{t("New opening")}</button>}</div><Notice error={error} />
-    {editing && <div className="opening-editor" ref={editor} tabIndex={-1}><Editor key={editing.id || 'new'} title={editing.id ? t("Edit opening") : t("Publish opening")} fields={openingFields} initial={{ ...Object.fromEntries(openingFields.map(([key]) => [key, editing[key] || '']).concat([['platform', editing.platform || '']])), schedule: editing.schedule, scheduleSlots: editing.scheduleSlots }} opening path={editing.id ? `/openings/${editing.id}` : `/teams/${team.id}/openings`} method={editing.id ? 'PUT' : 'POST'} button={editing.id ? t("Save opening") : t("Publish opening")} onSaved={() => { setEditing(null); reload(); }}><div className="editor-context"><Gamepad2 size={20} aria-hidden="true" /><strong dir="auto">{team.name} · {team.gameName}</strong></div></Editor><button className="text-button" onClick={() => setEditing(null)}>{t("Cancel opening edit")}</button></div>}
+    {editing && <div className="opening-editor" ref={editor} tabIndex={-1}><Editor key={editing.id || 'new'} title={editing.id ? t("Edit opening") : t("Publish opening")} fields={openingFields} initial={{ ...Object.fromEntries(openingFields.map(([key]) => [key, editing[key] || '']).concat([['platform', editing.platform || '']])), timezone: editing.timezone, schedule: editing.schedule, scheduleSlots: editing.scheduleSlots }} opening path={editing.id ? `/openings/${editing.id}` : `/teams/${team.id}/openings`} method={editing.id ? 'PUT' : 'POST'} button={editing.id ? t("Save opening") : t("Publish opening")} onSaved={() => { setEditing(null); reload(); }}><div className="editor-context"><Gamepad2 size={20} aria-hidden="true" /><strong dir="auto">{team.name} · {team.gameName}</strong></div></Editor><button className="text-button" onClick={() => setEditing(null)}>{t("Cancel opening edit")}</button></div>}
     {openings.length ? <div className="recruitment-list">{openings.map(opening => <article className="card managed-opening" key={opening.id}>
       <div><span className={isOpen(opening) ? 'badge offers' : 'badge'}>{opening.status === 'closed' ? t("Closed") : opening.expired ? t("Expired") : t("Active")}</span><h3 dir="auto">{opening.role}</h3><p className="muted" dir="auto">{opening.language} · {opening.region}</p>
         <p className="muted small opening-applicant-count">{quantity(opening.applicantCounts?.total || 0, 'applicant')}{opening.applicantCounts?.submitted > 0 && <span className="badge offers">{t('{count} new', { count: number(opening.applicantCounts.submitted) })}</span>}</p></div>
@@ -295,20 +297,20 @@ function Management({ route }) {
     if (action === 'edit') return <><Breadcrumbs items={crumbs} /><h1>{t("Edit organization")}</h1><p className="muted">{t('Update the public details for {name}.', { name: isolate(organization.name) })}</p><div className="organization-edit-layout"><OrganizationLogoEditor organization={organization} /><Editor title={t("Organization details")} fields={orgFields} initial={Object.fromEntries(orgFields.map(([key]) => [key, organization[key] || '']))} path={`/organizations/${organization.id}`} method="PUT" onSaved={() => { result.reload(); navigate(base); }} /></div><a className="text-button" href={base}>{t("Back to management")}</a></>;
     if (action === 'teams/new' || route.editTeam) return <><Breadcrumbs items={crumbs} /><h1>{team ? t("Edit team") : t("Create team")}</h1>{teamEditor(team)}</>;
     if (team) return <><Breadcrumbs items={crumbs} />
-      <BrandHero title={team.name} brand={organization.name} logo={organization.logoUrl} kicker={t('Team management · {game}', { game: isolate(team.gameName) })} subtitle={`${isolate(organization.name)} · ${t(organization.canManage ? 'Organization manager' : 'Team manager')}`}><a className="button secondary" href={`${base}/teams/${team.id}/edit`}>{t("Edit team")}</a><a className="button secondary" href="#posts">{t("Posts")}</a></BrandHero>
-      <div className="team-management-layout">
-        <aside className="card form-card"><h2>{t("About the team")}</h2><p dir="auto" className="preserve-lines muted">{team.description}</p><a className="text-button" href={`/teams/${team.id}`}>{t("Public team page") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a></aside>
+      <BrandHero bio={team.description} title={team.name} brand={organization.name} logo={organization.logoUrl} kicker={t('Team management · {game}', { game: isolate(team.gameName) })} subtitle={`${isolate(organization.name)} · ${t(organization.canManage ? 'Organization manager' : 'Team manager')}`}><a className="button secondary" href={`${base}/teams/${team.id}/edit`}>{t("Edit team")}</a><a className="button secondary" href="#posts">{t("Posts")}</a></BrandHero>
+      <div className="team-profile-content">
+        <a className="text-button" href={`/teams/${team.id}`}>{t("Public team page") + ' '}<ArrowUpRight size={16} aria-hidden="true" /></a>
         <OpeningManager key={team.id} team={team} openings={result.data.openings.filter(opening => opening.team === team.id)} reload={result.reload} />
       </div>
       <Posts kind="team" id={team.id} signedIn />
     </>;
     return <><Breadcrumbs items={crumbs} />
-      <BrandHero title={organization.name} logo={organization.logoUrl} kicker={t("Organization management")} subtitle={`${t(organization.canManage ? 'Organization manager' : 'Team manager · assigned teams only')} · ${isolate(displayRegion(organization.region))}`}>
+      <BrandHero bio={organization.description} title={organization.name} logo={organization.logoUrl} kicker={t("Organization management")} subtitle={`${t(organization.canManage ? 'Organization manager' : 'Team manager · assigned teams only')} · ${isolate(displayRegion(organization.region))}`}>
         {organization.canManage && <a className="button primary" href={`${base}/teams/new`}><Plus size={16} aria-hidden="true" />{t("Add team")}</a>}
         {organization.canManage && <a className="button secondary" href={`${base}/identity-claims`}>{t('Identity verification queue')}</a>}
         {organization.canManage && <a className="button secondary" href="#posts">{t("Posts")}</a>}
       </BrandHero>
-      <section className="card form-card organization-context"><div><h2>{t("About the organization")}</h2><p dir="auto" className="preserve-lines muted">{organization.description}</p></div><div className="heading-actions"><a className="text-button" href={`/organizations/${organization.id}`}>{t("Public organization page")}<ArrowUpRight size={16} aria-hidden="true" /></a>{organization.canManage && <a className="text-button" href={`${base}/edit`}>{t("Edit organization")}</a>}</div></section>
+      <section className="card form-card organization-context"><div className="heading-actions"><a className="text-button" href={`/organizations/${organization.id}`}>{t("Public organization page")}<ArrowUpRight size={16} aria-hidden="true" /></a>{organization.canManage && <a className="text-button" href={`${base}/edit`}>{t("Edit organization")}</a>}</div></section>
       <div className="section-title"><h2>{t("Managed teams")}</h2><div className="workspace-meta"><span className="badge">{quantity(teams.length, 'team')}</span>{organization.canManage && <a className="text-button" href="#organization-management-roles">{t("Manage roles")}</a>}</div></div>
       {teams.length ? <div className="organization-grid organization-directory">{teams.map(team => <TeamSummary key={team.id} team={team} openings={result.data.openings} managePath={`${base}/teams/${team.id}`} />)}</div> : <section className="card empty-state"><h3>{t("No teams in your management scope.")}</h3><p className="muted">{organization.canManage ? t("Add your first team and choose its game.") : t("Ask an organization manager to assign a team to your account.")}</p></section>}
       {organization.canManage && <details id="organization-management-roles" className="card roles-panel" open={rolesOpen} onToggle={event => setRolesOpen(event.currentTarget.open)}><summary>{t("Management roles") + ' '}<span className="muted small">{t("Assign and review organization or team access")}</span></summary><Roles organization={organization} teams={teams} onChanged={result.reload} /></details>}

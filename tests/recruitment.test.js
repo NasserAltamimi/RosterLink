@@ -1,3 +1,4 @@
+import { otpMailer, verified } from './otp-helper.js';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, access, rm } from 'node:fs/promises';
@@ -26,7 +27,7 @@ let mongo, directory, app, config, owner, outsider, scoped, secondManager, visit
 const write = (actor, method, path, values) => actor.agent[method](`/api${path}`).set('X-CSRF-Token', actor.token).send(values);
 const get = path => request(app).get(`/api${path}`);
 async function newVisitor() { const agent = request.agent(app); const response = await agent.get('/api/auth/session').expect(200); return { agent, token: response.body.csrfToken }; }
-async function register(email) { const actor = await newVisitor(); const response = await write(actor, 'post', '/auth/register', { email, password }).expect(201); return { ...actor, token: response.body.csrfToken, id: response.body.user.id, email }; }
+async function register(email) { const actor = await newVisitor(); const response = await verified(actor.agent, actor.token, 'register', { email, password }); return { ...actor, token: response.body.csrfToken, id: response.body.user.id, email }; }
 const createOpening = async (actor = owner, team = teamA, values = openingValues) => (await write(actor, 'post', `/teams/${team.id}/openings`, values).expect(201)).body.opening;
 const png = () => sharp({ create: { width: 12, height: 12, channels: 3, background: '#c4aaff' } }).png().toBuffer();
 const upload = (actor, path, image) => actor.agent.post(`/api${path}`).set('X-CSRF-Token', actor.token).attach('image', image, { filename: 'logo.png', contentType: 'image/png' });
@@ -156,7 +157,7 @@ before(async () => {
   config = { mongoUri: mongo.getUri('recruitment'), sessionSecret: 'sprint-two-tests-only-secret-'.repeat(3), uploadDir: join(directory, 'images'), origin: 'http://127.0.0.1:5173' };
   await connectDatabase(config.mongoUri); await Promise.all([User, Game, ...recruitmentModels, ...postModels].map(model => model.init())); await seedGames();
   game = await Game.findOne({ slug: 'rocket-league' }); otherGame = await Game.create({ slug: 'test-valorant', name: 'Valorant', schemaVersion: 2 });
-  app = createApp(config); owner = await register('owner@example.com'); outsider = await register('other-org@example.com'); scoped = await register('team-manager@example.com'); secondManager = await register('org-manager@example.com'); visitor = await newVisitor();
+  app = createApp({ ...config, otpMailer }); owner = await register('owner@example.com'); outsider = await register('other-org@example.com'); scoped = await register('team-manager@example.com'); secondManager = await register('org-manager@example.com'); visitor = await newVisitor();
   orgA = (await write(owner, 'post', '/organizations', orgValues).expect(201)).body.organization;
   orgB = (await write(outsider, 'post', '/organizations', { ...orgValues, name: 'Wolves' }).expect(201)).body.organization;
   teamA = (await write(owner, 'post', `/organizations/${orgA.id}/teams`, { ...teamValues, gameId: game.id }).expect(201)).body.team;
@@ -488,7 +489,7 @@ test('saved posts are private, deduplicated, ordered by saved time, and omit del
   assert.deepEqual((await owner.agent.get(list).expect(200)).body.posts, []);
   await saver.agent.get(list).query({ before: 'invalid' }).expect(400);
   const fresh = await newVisitor();
-  const login = await write(fresh, 'post', '/auth/login', { email: saver.email, password }).expect(200);
+  const login = await verified(fresh.agent, fresh.token, 'login', { email: saver.email, password });
   fresh.token = login.body.csrfToken;
   const first = (await fresh.agent.get(list).expect(200)).body;
   assert.deepEqual(first.posts.map(post => post.id), rows.slice(1, -1).reverse().map(post => post.id));
@@ -508,8 +509,8 @@ test('SF-14–21 data and permissions survive MongoDB restart and a fresh login'
   const preserved = await createOpening(outsider, teamB);
   await app.locals.sessionStore.close(); await mongoose.disconnect();
   await mongo.stop({ doCleanup: false, force: true }); await mongo.start();
-  config.mongoUri = mongo.getUri('recruitment'); await connectDatabase(config.mongoUri); app = createApp(config);
-  const actor = await newVisitor(); const response = await write(actor, 'post', '/auth/login', { email: outsider.email, password }).expect(200); actor.token = response.body.csrfToken;
+  config.mongoUri = mongo.getUri('recruitment'); await connectDatabase(config.mongoUri); app = createApp({ ...config, otpMailer });
+  const actor = await newVisitor(); const response = await verified(actor.agent, actor.token, 'login', { email: outsider.email, password }); actor.token = response.body.csrfToken;
   const managed = (await actor.agent.get('/api/management').expect(200)).body;
   assert.equal(managed.organizations[0].id, orgB.id); assert.equal(managed.teams[0].id, teamB.id); assert.ok(managed.openings.some(opening => opening.id === preserved.id));
   await write(actor, 'put', `/openings/${preserved.id}`, { ...openingValues, role: 'Restored after restart' }).expect(200);

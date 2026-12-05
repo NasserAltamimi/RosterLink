@@ -73,7 +73,7 @@ export function profileRoutes(storage, liquipediaTournaments) {
   router.get('/:profileId/affiliations', async (req, res) => res.json({ affiliations: await profileAffiliations(req.profile) }));
   router.patch('/:profileId/affiliations', async (req, res) => {
     const { key, published } = parse(z.strictObject({
-      key: z.string().regex(/^(organization|team):[a-f\d]{24}$/i), published: z.boolean(),
+      key: z.string().regex(/^(organization|team|player):[a-f\d]{24}$/i), published: z.boolean(),
     }), req.body);
     if (published && !(await profileAffiliations(req.profile)).some(item => item.key === key)) {
       throw new HttpError(409, 'This affiliation is no longer available.');
@@ -155,9 +155,7 @@ export function profileRoutes(storage, liquipediaTournaments) {
   router.get('/:profileId/images/:kind', async (req, res) => {
     const key = req.profile[req.imageField];
     if (!key) throw new HttpError(404, 'Image not found.');
-    let path;
-    try { path = await storage.path(key); } catch { throw new HttpError(404, 'Image not found. Please upload it again.'); }
-    res.type('webp').sendFile(path, { dotfiles: 'allow' });
+    await storage.send(req,res,key);
   });
   router.post('/:profileId/images/:kind', receiveImage, async (req, res) => {
     const key = await storage.save(req.file, req.params.kind);

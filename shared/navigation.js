@@ -3,6 +3,7 @@ export function resolveRoute(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/' || path === '/workspace') return { page: 'workspace', destination: 'workspace', private: path !== '/' };
   if (['/login', '/register'].includes(path)) return { page: 'auth', destination: '', mode: path.slice(1) };
+  if (['/login/verify', '/register/verify'].includes(path)) return { page: 'auth', destination: '', mode: path.split('/')[1], verifying: true };
   if (['/forgot-password', '/reset-password'].includes(path)) return { page: 'recovery', destination: '' };
   if (/^\/p(?:\/|$)/i.test(path)) return { page: 'public-profile', destination: '' };
   if (/^\/profile(?:\/(edit|games))?$/.test(path)) return { page: 'profile', destination: 'profile', private: true, tab: path.split('/')[2] || 'overview' };

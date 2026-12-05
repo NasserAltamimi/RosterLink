@@ -7,7 +7,7 @@ export default function SchedulePicker({ value, onChange, errors = {}, legacy })
   const overnight = value.filter(slot => slot.end < slot.start).map(slot => t(scheduleDays.find(([day]) => day === slot.day)[1]));
   const update = (day, values) => onChange(sortSchedule(value.map(slot => slot.day === day ? { ...slot, ...values } : slot)));
   return <fieldset className="schedule-picker" aria-describedby={`${id}-help${errors.scheduleSlots ? ` ${id}-error` : ''}`}>
-    <legend>{t("Required playing availability *")}</legend>
+    <legend>{t("Weekly playing schedule")}</legend>
     <p className="field-help" id={`${id}-help`}>{t("Select the days and times players must be available. Times use the schedule timezone. End times earlier than start times finish the next day.")}</p>
     {legacy && !value.length && <p className="muted small">{t('Previously saved: {schedule}. Choose days and times below to update this schedule.', { schedule: isolate(legacy) })}</p>}
     <table className="schedule-table"><caption className="sr-only">{t("Weekly playing schedule")}</caption><thead><tr><th scope="col">{t("Day")}</th><th scope="col">{t("From")}</th><th scope="col">{t("To")}</th></tr></thead><tbody>
