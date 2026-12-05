@@ -2,7 +2,7 @@ import { readConfig } from '../server/config.js';
 import { connectDatabase } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { Game } from '../server/modules/games/model.js';
-import { syncLiquipediaGames } from '../server/modules/games/liquipedia-catalog.js';
+import { liquipediaGames, syncLiquipediaGames } from '../server/modules/games/liquipedia-catalog.js';
 import mongoose from 'mongoose';
 
 let pending;
@@ -11,7 +11,9 @@ async function initialize() {
   if (!process.env.BLOB_READ_WRITE_TOKEN) throw new Error('Private Blob store required');
   await connectDatabase(config.mongoUri);
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-  if (!await Game.exists({ enabled:true })) await syncLiquipediaGames();
+  const existingWikis = new Set(await Game.distinct('liquipediaWiki'));
+  const missing = liquipediaGames.filter(([, , wiki]) => !existingWikis.has(wiki));
+  if (missing.length) await syncLiquipediaGames(missing);
   return createApp({ ...config, production:true, trustProxy:true });
 }
 export default async function handler(req,res) {

@@ -9,11 +9,7 @@ import { useToast } from './Toasts.jsx';
 import { gameFields, sharedDetails } from '../shared/game-form.js';
 import { formatGameLanguageText, fromLanguageSelection, gameLanguageLimits, parseLanguageText, toLanguageSelection, validateLanguageSelection } from '../shared/languages.js';
 import { ArrowDown } from 'lucide-react';
-
-function GameIcon({ game }) {
-  const [failed, setFailed] = useState(false);
-  return game.imageUrl && !failed ? <img className="game-icon" src={game.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> : null;
-}
+import GameIcon from './GameIcon.jsx';
 
 function GameForm({ game, profile, section, onSaved, onRemoved }) {
   const notify = useToast();

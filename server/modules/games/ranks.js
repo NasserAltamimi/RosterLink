@@ -7,6 +7,9 @@ const riotDivisions = divisions(ironToDiamond, ['IV', 'III', 'II', 'I']);
 const lolRanks = [...riotDivisions, ...riotApex];
 
 const ranks = new Map([
+  ['marvelrivals', [[...divisions(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Grandmaster', 'Celestial'], ['III', 'II', 'I']), 'Eternity', 'One Above All'], 'https://www.marvelrivals.com/gameupdate/20251112/41548_1270590.html']],
+  ['brawlhalla', [['Tin', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond', 'Valhallan'], 'https://www.brawlhalla.com/news/new-rank-valhallan']],
+  ['halo', [[...divisions(['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'], [1, 2, 3, 4, 5, 6]), 'Onyx'].map(rank => 'Halo Infinite · ' + rank), 'https://www.halowaypoint.com/news/closer-look-halo-infinites-ranked-experience']],
   ['dota2', [[...divisions(['Herald', 'Guardian', 'Crusader', 'Archon', 'Legend', 'Ancient', 'Divine'], ['I', 'II', 'III', 'IV', 'V']), 'Immortal'], 'https://liquipedia.net/dota2/Matchmaking/Seasonal_Rankings']],
   ['rocketleague', [rocketLeague.fields.find(field => field.key === 'rank').options, rocketLeague.sources[0].url]],
   ['leagueoflegends', [lolRanks, 'https://support.riotgames.com/en-us/league-of-legends/gameplay/ranked-tiers-divisions-and-queues']],
