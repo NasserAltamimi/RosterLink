@@ -18,7 +18,12 @@ async function fillOrg(page, name) {
 }
 async function fillOpening(page, role) {
   await page.getByLabel('Platform', { exact: false }).selectOption('PC');
-  for (const [label, value] of [['Role', role], ['Game-specific requirements', 'Rocket League 3v3 rotation and reliable communication.'], ['Minimum rank / context', 'Champion II'], ['Region', 'Middle East'], ['Language', 'Arabic / English'], ['Schedule timezone', 'Asia/Riyadh'], ['Deadline', '2099-11-04T21:00']]) await page.getByLabel(label).fill(value);
+  for (const [label, value] of [['Role', role], ['Game-specific requirements', 'Rocket League 3v3 rotation and reliable communication.'], ['Minimum rank / context', 'Champion II'], ['Region', 'Middle East'], ['Schedule timezone', 'Asia/Riyadh'], ['Deadline', '2099-11-04T21:00']]) await page.getByLabel(label).fill(value);
+  const languages = page.getByRole('group', { name: /^Language/ });
+  await languages.getByRole('checkbox', { name: 'Arabic', exact: true }).check();
+  await languages.getByRole('checkbox', { name: 'English', exact: true }).check();
+  await languages.getByRole('checkbox', { name: 'Other', exact: true }).check();
+  await languages.getByLabel('Other language(s)').fill('French');
   await page.getByRole('checkbox', { name: 'Sunday', exact: true }).check();
   await page.getByLabel('Sunday end time', { exact: true }).selectOption('23:15');
   await page.getByRole('checkbox', { name: 'Friday', exact: true }).check();
@@ -73,8 +78,12 @@ test('SF-14/15/18/21: organization and team routes, scoped roles, openings, pers
     await scopedPage.goto(teamUrl); await scopedPage.getByRole('button', { name: 'New opening', exact: true }).click(); await fillOpening(scopedPage, roleName); await shot(scopedPage, 'opening-creation', testInfo);
     await scopedPage.getByRole('button', { name: 'Publish opening', exact: true }).click(); await expect(scopedPage.getByRole('heading', { name: roleName, exact: true })).toBeVisible();
     await scopedPage.getByRole('button', { name: 'Edit opening', exact: true }).click(); await expect(scopedPage.getByLabel('Sunday end time', { exact: true })).toHaveValue('23:15'); await expect(scopedPage.getByLabel('Friday end time', { exact: true })).toHaveValue('02:00');
+    const languages = scopedPage.getByRole('group', { name: /^Language/ });
+    await expect(languages.getByRole('checkbox', { name: 'Arabic', exact: true })).toBeChecked();
+    await expect(languages.getByLabel('Other language(s)')).toHaveValue('French');
     await scopedPage.getByLabel('Game-specific requirements').fill('Updated Rocket League 3v3 requirements.'); await scopedPage.getByRole('button', { name: 'Save opening' }).click(); await scopedPage.reload(); await expect(scopedPage.getByRole('heading', { name: roleName, exact: true })).toBeVisible();
     const saved = (await (await scopedPage.request.get('/api/management')).json()).openings.find(item => item.role === roleName);
+    expect(saved.language).toBe('Arabic, English, French');
     expect(saved.game).toBe(team.game); expect(saved.scheduleSlots).toEqual([{ day: 'sun', start: '20:00', end: '23:15' }, { day: 'fri', start: '22:00', end: '02:00' }]);
     const publicPage = await publicContext.newPage(); await publicPage.goto(`/organizations/${org.id}`);
     await expect(publicPage.getByText('Edited organization — persisted after login.', { exact: true })).toBeVisible(); await expect(publicPage.locator('form')).toHaveCount(0); await shot(publicPage, 'public-organization', testInfo);
