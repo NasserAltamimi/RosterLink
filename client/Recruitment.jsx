@@ -8,6 +8,8 @@ import { navigate } from './navigation.js';
 import { useToast } from './Toasts.jsx';
 import { platforms } from '../shared/game-form.js';
 import { describeFilters, filterLabels } from '../shared/opening-filters.js';
+import { formatLanguageText, fromLanguageSelection, parseLanguageText, toLanguageSelection, validateLanguageSelection } from '../shared/languages.js';
+import LanguagePicker from './LanguagePicker.jsx';
 import RegionField from './RegionField.jsx';
 import SchedulePicker from './SchedulePicker.jsx';
 import { OpeningApplication } from './Applications.jsx';
@@ -21,7 +23,8 @@ import { displayDate, displayRegion, displaySchedule, featuredGames, quantity } 
 
 const orgFields = [['name', 'Organization name', 100], ['description', 'About the organization', 2000, 'textarea'], ['region', 'Organization region', 100], ['website', 'Website (optional)', 500, 'url']];
 const teamFields = [['name', 'Team name', 100], ['description', 'About the team', 2000, 'textarea']];
-const openingFields = [['role', 'Role', 100], ['requirements', 'Game-specific requirements', 2000, 'textarea'], ['rank', 'Minimum rank / context (optional)', 100], ['region', 'Region', 100], ['language', 'Language', 100], ['deadline', 'Deadline', null, 'datetime-local']];
+const openingLanguageLimit = 100;
+const openingFields = [['role', 'Role', 100], ['requirements', 'Game-specific requirements', 2000, 'textarea'], ['rank', 'Minimum rank / context (optional)', 100], ['region', 'Region', 100], ['language', 'Language', openingLanguageLimit], ['deadline', 'Deadline', null, 'datetime-local']];
 const deadlineLocal = value => { if (!value) return ''; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const isOpen = opening => opening.status === 'active' && !opening.expired;
 
@@ -53,19 +56,45 @@ function Editor({ title, fields, initial = {}, extra, path, method = 'POST', onS
   const notify = useToast();
   const [values, setValues] = useState(() => ({ ...Object.fromEntries(fields.map(([key]) => [key, ''])), ...initial, ...(opening ? { deadline: deadlineLocal(initial.deadline), timezone: initial.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, platform: initial.platform || '' } : {}) }));
   const [busy, setBusy] = useState(false), [error, setError] = useState(null);
+  const [languageSelection, setLanguageSelection] = useState(() => toLanguageSelection(parseLanguageText(initial.language)));
+  const [languageChanged, setLanguageChanged] = useState(false);
+  const [languageError, setLanguageError] = useState(null);
   const [scheduleSlots, setScheduleSlots] = useState(initial.scheduleSlots || []);
   const change = (key, value) => setValues(previous => ({ ...previous, [key]: value }));
   async function submit(event) {
-    event.preventDefault(); setBusy(true); setError(null);
+    event.preventDefault();
+    setError(null);
+    if (opening) {
+      const message = validateLanguageSelection(languageSelection, {
+        maxTotalLength: languageChanged || !initial.language ? openingLanguageLimit : undefined,
+      });
+      setLanguageError(message);
+      if (message) return;
+    }
+    setBusy(true);
     try {
       const { schedule: legacySchedule, scheduleSlots: previousSlots, ...body } = { ...values, ...extra };
-      if (opening) { body.deadline = new Date(values.deadline).toISOString(); if (scheduleSlots.length) body.scheduleSlots = scheduleSlots; else body.flexibleSchedule = true; }
+      if (opening) {
+        body.language = languageChanged || !initial.language ? formatLanguageText(fromLanguageSelection(languageSelection)) : initial.language;
+        body.deadline = new Date(values.deadline).toISOString();
+        if (scheduleSlots.length) body.scheduleSlots = scheduleSlots;
+        else body.flexibleSchedule = true;
+      }
       const result = await api(path, { method, body }); notify('Changes saved.'); onSaved(result);
     } catch (error) { setError(error); } finally { setBusy(false); }
   }
   return <form className="card form-card editor-card" onSubmit={submit} aria-busy={busy}><div className="section-heading"><h2>{title}</h2></div><Notice error={error} /><fieldset disabled={busy} className="recruitment-fieldset">{children}
     {opening && <Field label={t("Platform")} as="select" value={values.platform} onChange={event => change('platform', event.target.value)} error={error?.fields?.platform} required><option value="">{t("Choose platform")}</option>{platforms.map(platform => <option key={platform} value={platform}>{t(platform)}</option>)}</Field>}
-    <div className="form-grid">{fields.map(([key, label, maxLength, type]) => key === 'region' ? <RegionField key={key} label={t(label)} required maxLength={maxLength} value={values.region} onChange={value => change(key, value)} error={error?.fields?.region} /> : <Field key={key} label={t(label)} as={type === 'textarea' ? 'textarea' : 'input'} type={type === 'textarea' ? undefined : type || 'text'} maxLength={maxLength || undefined} dir={type === 'url' ? 'ltr' : type === 'datetime-local' ? undefined : 'auto'} value={values[key] ?? ''} required={!['website', 'rank'].includes(key)} onChange={event => change(key, event.target.value)} error={error?.fields?.[key]} help={key === 'deadline' ? t("Enter your local date and time. Saved as an exact UTC instant.") : undefined} />)}</div>
+    <div className="form-grid">{fields.map(([key, label, maxLength, type]) => key === 'region' ? <RegionField key={key} label={t(label)} required maxLength={maxLength} value={values.region} onChange={value => change(key, value)} error={error?.fields?.region} /> : key === 'language' ? (
+      <LanguagePicker key={key} label={t(label)} selection={languageSelection} customMaxLength={openingLanguageLimit}
+        error={languageError || error?.fields?.language}
+        onChange={selection => {
+          setLanguageSelection(selection);
+          setLanguageChanged(true);
+          setLanguageError(null);
+          setError(null);
+        }} />
+    ) : <Field key={key} label={t(label)} as={type === 'textarea' ? 'textarea' : 'input'} type={type === 'textarea' ? undefined : type || 'text'} maxLength={maxLength || undefined} dir={type === 'url' ? 'ltr' : type === 'datetime-local' ? undefined : 'auto'} value={values[key] ?? ''} required={!['website', 'rank'].includes(key)} onChange={event => change(key, event.target.value)} error={error?.fields?.[key]} help={key === 'deadline' ? t("Enter your local date and time. Saved as an exact UTC instant.") : undefined} />)}</div>
     {opening && <details className="opening-schedule-options" open={initial.scheduleSlots?.length ? true : undefined}><summary>{t('Playing schedule (optional)')}</summary><SchedulePicker value={scheduleSlots} onChange={setScheduleSlots} errors={error?.fields} legacy={initial.schedule} /></details>}
     <div className="form-actions"><Submit busy={busy}>{button}</Submit></div></fieldset></form>;
 }
